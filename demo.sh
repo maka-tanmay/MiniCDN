@@ -8,6 +8,7 @@ cd "$(dirname "$0")"
 # run "<title>" "<command>" "<left, top, right, bottom>" opens a titled Terminal window there
 run() {
     osascript -e "tell application \"Terminal\"
+        activate
         set t to do script \"cd '$PWD'; clear; $2\"
         delay 0.5
         set custom title of t to \"$1\"
@@ -15,17 +16,17 @@ run() {
     end tell" > /dev/null
 }
 
-run "EDGE 8001" "python3 edge.py 8001" "0, 40, 576, 560"
-run "EDGE 8002" "python3 edge.py 8002" "576, 40, 1152, 560"
-run "EDGE 8003" "python3 edge.py 8003" "1152, 40, 1728, 560"
-run "ORIGIN 8000" "python3 origin.py" "0, 560, 576, 1117"
+run "EDGE 8001" "python3 edge.py 8001" "0, 38, 576, 530"
+run "EDGE 8002" "python3 edge.py 8002" "576, 38, 1152, 530"
+run "EDGE 8003" "python3 edge.py 8003" "1152, 38, 1728, 530"
+run "ORIGIN 8000" "python3 origin.py" "0, 530, 576, 1020"
 sleep 1
-run "STATUS VIEW" "python3 status.py" "576, 560, 1152, 1117"
-run "3 CLIENTS" "python3 client.py & python3 client.py & python3 client.py" "1152, 560, 1728, 1117"
+run "STATUS VIEW" "python3 status.py" "576, 530, 1152, 1020"
+run "3 CLIENTS" "python3 client.py & python3 client.py & python3 client.py" "1152, 530, 1728, 1020"
 
 if [ "$1" = "--auto" ]; then
     sleep 100
     pkill -9 -f "edge.py 8002"
     sleep 60
-    run "EDGE 8002 (restarted)" "python3 edge.py 8002" "576, 40, 1152, 560"
+    run "EDGE 8002 (restarted)" "python3 edge.py 8002" "576, 38, 1152, 530"
 fi
