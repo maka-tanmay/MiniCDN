@@ -20,14 +20,14 @@ def get(key):
             with urllib.request.urlopen(EDGES[i] + "/obj/" + key, timeout=1) as resp:
                 resp.read()
                 ms = (time.time() - start) * 1000
-                note = "" if i == home else "(failover)"
-                return EDGES[i], resp.headers["X-Cache"], f"{ms:.0f} ms", note
+                note = "" if i == home else f"failover ({EDGES[home][-4:]} is down)"
+                return f"{key:6} -> edge {EDGES[i][-4:]}  {resp.headers['X-Cache']:4}  {ms:4.0f} ms  {note}"
         except OSError:  # edge down or not answering: try the next one
             i = (i + 1) % len(EDGES)
-    return "ALL EDGES DOWN", "", "", ""
+    return f"{key:6} -> ALL EDGES DOWN"
 
 
 while True:
     key = random.choices(KEYS, WEIGHTS)[0]
-    print(key, *get(key))
+    print(get(key))
     time.sleep(0.05)

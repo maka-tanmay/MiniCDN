@@ -5,26 +5,27 @@
 # Stop everything: pkill -f 'python3 (origin|edge|client|status).py'
 cd "$(dirname "$0")"
 
-# run "<command>" "<left, top, right, bottom>" opens a Terminal window at that position
+# run "<title>" "<command>" "<left, top, right, bottom>" opens a titled Terminal window there
 run() {
     osascript -e "tell application \"Terminal\"
-        do script \"cd '$PWD'; $1\"
+        set t to do script \"cd '$PWD'; clear; $2\"
         delay 0.5
-        set bounds of front window to {$2}
+        set custom title of t to \"$1\"
+        set bounds of (first window whose tabs contains t) to {$3}
     end tell" > /dev/null
 }
 
-run "python3 edge.py 8001" "0, 40, 576, 560"
-run "python3 edge.py 8002" "576, 40, 1152, 560"
-run "python3 edge.py 8003" "1152, 40, 1728, 560"
-run "python3 origin.py" "0, 560, 576, 1117"
+run "EDGE 8001" "python3 edge.py 8001" "0, 40, 576, 560"
+run "EDGE 8002" "python3 edge.py 8002" "576, 40, 1152, 560"
+run "EDGE 8003" "python3 edge.py 8003" "1152, 40, 1728, 560"
+run "ORIGIN 8000" "python3 origin.py" "0, 560, 576, 1117"
 sleep 1
-run "python3 status.py" "576, 560, 1152, 1117"
-run "python3 client.py & python3 client.py & python3 client.py" "1152, 560, 1728, 1117"
+run "STATUS VIEW" "python3 status.py" "576, 560, 1152, 1117"
+run "3 CLIENTS" "python3 client.py & python3 client.py & python3 client.py" "1152, 560, 1728, 1117"
 
 if [ "$1" = "--auto" ]; then
     sleep 100
     pkill -9 -f "edge.py 8002"
     sleep 60
-    run "python3 edge.py 8002" "576, 40, 1152, 560"
+    run "EDGE 8002 (restarted)" "python3 edge.py 8002" "576, 40, 1152, 560"
 fi

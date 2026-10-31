@@ -35,10 +35,11 @@ class EdgeHandler(BaseHTTPRequestHandler):
                     cache[key] = content
                     if len(cache) > CAPACITY:
                         cache.popitem(last=False)  # evict the least recently used
+            print(f"HIT   {key}" if hit else f"\033[33mMISS  {key}  -> fetched from origin\033[0m")
             self.reply(content, "HIT" if hit else "MISS")
         elif self.path == "/stats":
             with lock:
-                stats = {"hits": hits, "misses": misses, "cached": list(cache)}
+                stats = {"hits": hits, "misses": misses, "cached": list(cache), "capacity": CAPACITY}
             self.reply(json.dumps(stats).encode())
         else:
             self.send_error(404)
@@ -49,6 +50,9 @@ class EdgeHandler(BaseHTTPRequestHandler):
             self.send_header("X-Cache", cache_result)
         self.end_headers()
         self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass  # replaced by the HIT/MISS lines above
 
 
 port = int(sys.argv[1])

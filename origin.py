@@ -19,6 +19,7 @@ class OriginHandler(BaseHTTPRequestHandler):
             key = self.path[len("/obj/"):]
             with lock:
                 request_count += 1
+                print(f"request #{request_count}: {key}")
             time.sleep(DELAY)
             self.reply(f"content of {key}")
         elif self.path == "/stats":
@@ -30,6 +31,9 @@ class OriginHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(body.encode())
+
+    def log_message(self, *args):
+        pass  # replaced by the request # lines above
 
 
 print(f"origin on port {PORT}")
