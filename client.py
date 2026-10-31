@@ -12,7 +12,7 @@ WEIGHTS = [1 / (rank + 1) for rank in range(len(KEYS))]  # Zipf-like: obj0 is th
 
 
 def get(key):
-    home = zlib.crc32(key.encode()) % len(EDGES)  # not hash(): it changes per process
+    home = zlib.crc32(key.encode()) % len(EDGES)  # not hash(): it is salted per process, and all clients must agree
     i = home
     for _ in EDGES:
         start = time.time()
@@ -22,7 +22,7 @@ def get(key):
                 ms = (time.time() - start) * 1000
                 note = "" if i == home else f"failover ({EDGES[home][-4:]} is down)"
                 return f"{key:6} -> edge {EDGES[i][-4:]}  {resp.headers['X-Cache']:4}  {ms:4.0f} ms  {note}"
-        except OSError:  # edge down or not answering: try the next one
+        except OSError:  # down or timed out: try the next edge, so all its keys move to one neighbor
             i = (i + 1) % len(EDGES)
     return f"{key:6} -> ALL EDGES DOWN"
 
@@ -30,4 +30,4 @@ def get(key):
 while True:
     key = random.choices(KEYS, WEIGHTS)[0]
     print(get(key))
-    time.sleep(0.05)
+    time.sleep(0.05)  # about 20 requests per second per client

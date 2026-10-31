@@ -9,7 +9,7 @@ PORT = 8000
 DELAY = 0.2  # fake network distance to the origin, in seconds
 
 request_count = 0
-lock = threading.Lock()
+lock = threading.Lock()  # handler threads share request_count; without it += can lose counts
 
 
 class OriginHandler(BaseHTTPRequestHandler):
@@ -37,4 +37,5 @@ class OriginHandler(BaseHTTPRequestHandler):
 
 
 print(f"origin on port {PORT}")
+# one thread per request, so concurrent misses each wait 200 ms instead of queueing
 ThreadingHTTPServer(("localhost", PORT), OriginHandler).serve_forever()

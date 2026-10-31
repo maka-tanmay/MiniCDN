@@ -20,13 +20,14 @@ run "EDGE 8001" "python3 edge.py 8001" "0, 38, 576, 530"
 run "EDGE 8002" "python3 edge.py 8002" "576, 38, 1152, 530"
 run "EDGE 8003" "python3 edge.py 8003" "1152, 38, 1728, 530"
 run "ORIGIN 8000" "python3 origin.py" "0, 530, 576, 1020"
-sleep 1
+sleep 1  # status.py reads the origin as soon as it starts
 run "STATUS VIEW" "python3 status.py" "576, 530, 1152, 1020"
 run "3 CLIENTS" "python3 client.py & python3 client.py & python3 client.py" "1152, 530, 1728, 1020"
 
 if [ "$1" = "--auto" ]; then
     sleep 100
-    pkill -9 -f "edge.py 8002"
+    pkill -9 -f "edge.py 8002"  # SIGKILL: a crash-stop failure, not a clean shutdown
     sleep 60
+    # comes back with an empty cache, so its keys miss again
     run "EDGE 8002 (restarted)" "python3 edge.py 8002" "576, 38, 1152, 530"
 fi

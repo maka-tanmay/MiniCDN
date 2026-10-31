@@ -13,7 +13,7 @@ CAPACITY = 50  # max objects this edge keeps
 cache = OrderedDict()  # key -> content, least recently used first
 hits = 0
 misses = 0
-lock = threading.Lock()
+lock = threading.Lock()  # guards the cache and counters across handler threads
 
 
 class EdgeHandler(BaseHTTPRequestHandler):
@@ -28,7 +28,8 @@ class EdgeHandler(BaseHTTPRequestHandler):
                     hits += 1
                     content = cache[key]
             if not hit:
-                # fetch outside the lock so one slow miss doesn't block every other request
+                # fetch outside the lock so one slow miss doesn't block every other request;
+                # two misses on the same key at once both go to the origin
                 content = urllib.request.urlopen(ORIGIN + "/obj/" + key).read()
                 with lock:
                     misses += 1
@@ -47,7 +48,7 @@ class EdgeHandler(BaseHTTPRequestHandler):
     def reply(self, body, cache_result=None):
         self.send_response(200)
         if cache_result:
-            self.send_header("X-Cache", cache_result)
+            self.send_header("X-Cache", cache_result)  # lets the client print HIT or MISS
         self.end_headers()
         self.wfile.write(body)
 
@@ -57,4 +58,5 @@ class EdgeHandler(BaseHTTPRequestHandler):
 
 port = int(sys.argv[1])
 print(f"edge on port {port}")
+# threaded so hits keep being served while a miss waits on the origin
 ThreadingHTTPServer(("localhost", port), EdgeHandler).serve_forever()
