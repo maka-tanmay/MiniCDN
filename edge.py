@@ -1,0 +1,56 @@
+# Edge: a small LRU cache in front of the origin.
+# Run: python3 edge.py 8001   (then 8002, 8003 in other terminals)
+import json
+import sys
+import threading
+import urllib.request
+from collections import OrderedDict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ORIGIN = "http://localhost:8000"
+CAPACITY = 50  # max objects this edge keeps
+
+cache = OrderedDict()  # key -> content, least recently used first
+hits = 0
+misses = 0
+lock = threading.Lock()
+
+
+class EdgeHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        global hits, misses
+        if self.path.startswith("/obj/"):
+            key = self.path[len("/obj/"):]
+            with lock:
+                hit = key in cache
+                if hit:
+                    cache.move_to_end(key)  # now the most recently used
+                    hits += 1
+                    content = cache[key]
+            if not hit:
+                # fetch outside the lock so one slow miss doesn't block every other request
+                content = urllib.request.urlopen(ORIGIN + "/obj/" + key).read()
+                with lock:
+                    misses += 1
+                    cache[key] = content
+                    if len(cache) > CAPACITY:
+                        cache.popitem(last=False)  # evict the least recently used
+            self.reply(content, "HIT" if hit else "MISS")
+        elif self.path == "/stats":
+            with lock:
+                stats = {"hits": hits, "misses": misses, "cached": list(cache)}
+            self.reply(json.dumps(stats).encode())
+        else:
+            self.send_error(404)
+
+    def reply(self, body, cache_result=None):
+        self.send_response(200)
+        if cache_result:
+            self.send_header("X-Cache", cache_result)
+        self.end_headers()
+        self.wfile.write(body)
+
+
+port = int(sys.argv[1])
+print(f"edge on port {port}")
+ThreadingHTTPServer(("localhost", port), EdgeHandler).serve_forever()
