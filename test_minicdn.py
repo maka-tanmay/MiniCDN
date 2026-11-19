@@ -1,0 +1,67 @@
+import json
+import unittest
+from collections import OrderedDict
+from unittest.mock import MagicMock, Mock, call, patch
+
+import client
+import edge
+
+
+class RoutingTests(unittest.TestCase):
+    def test_removing_an_edge_only_moves_its_keys_and_spreads_them(self):
+        failed = client.EDGES[1]
+        survivors = [url for url in client.EDGES if url != failed]
+        replacements = set()
+        for key in client.KEYS:
+            ranking = client.rank_edges(key, client.EDGES)
+            self.assertEqual(ranking, client.rank_edges(key, reversed(client.EDGES)))
+            new_home = client.rank_edges(key, survivors)[0]
+            if ranking[0] == failed:
+                replacements.add(new_home)
+            else:
+                self.assertEqual(new_home, ranking[0])
+        self.assertEqual(replacements, set(survivors))
+
+    def test_client_tries_the_keys_next_ranked_edge(self):
+        key = "obj0"
+        home, backup, _ = client.rank_edges(key, client.EDGES)
+        response = MagicMock()
+        response.__enter__.return_value.headers = {"X-Cache": "HIT"}
+        with patch("client.urllib.request.urlopen", side_effect=[OSError(), response]) as fetch:
+            result = client.get(key)
+        self.assertEqual(fetch.call_args_list, [call(f"{url}/obj/{key}", timeout=1) for url in (home, backup)])
+        self.assertIn(f"edge {backup[-4:]}", result)
+        self.assertIn("failover", result)
+
+
+class ExpiryTests(unittest.TestCase):
+    def test_hits_do_not_extend_ttl_and_expiry_refetches_from_origin(self):
+        handler = edge.EdgeHandler.__new__(edge.EdgeHandler)
+        handler.ttl = 5
+        handler.reply = Mock()
+        handler.path = "/obj/obj0"
+        response = MagicMock()
+        response.__enter__.return_value.read.side_effect = [b"first", b"refreshed"]
+
+        with (
+            patch.multiple(edge, cache=OrderedDict(), hits=0, misses=0),
+            patch("edge.monotonic", return_value=10) as clock,
+            patch("edge.urllib.request.urlopen", return_value=response) as fetch,
+        ):
+            handler.do_GET()
+            handler.reply.assert_called_with(b"first", "MISS")
+            clock.return_value = 14
+            handler.do_GET()
+            handler.reply.assert_called_with(b"first", "HIT")
+            self.assertEqual(fetch.call_count, 1)
+
+            clock.return_value = 15
+            handler.do_GET()
+            handler.reply.assert_called_with(b"refreshed", "MISS")
+            self.assertEqual(fetch.call_count, 2)
+
+            clock.return_value = 20
+            handler.path = "/stats"
+            handler.do_GET()
+            stats = json.loads(handler.reply.call_args.args[0])
+            self.assertEqual((stats["cached"], stats["hits"], stats["misses"]), ([], 1, 2))
