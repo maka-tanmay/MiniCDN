@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="960" height="440" preserveAspectRatio="xMinYMin meet" viewBox="0 0 960 440" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="960" height="440"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-440)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="0" width="960" height="440" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="36" y="402" style="font-family: Helvetica-Bold; font-size: 23px;fill: rgb(9%,14%,20%); stroke:none;" transform="translate(0,804) scale(1,-1)">Origin traffic during an edge crash and hot-object expiry</text>
+			<text x="36" y="374" style="font-family: Helvetica; font-size: 12px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,748) scale(1,-1)">MiniCDN · 60 client requests/s · three event trials and one control per scenario</text>
+			<text x="58" y="302" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,604) scale(1,-1)">Origin requests per second</text>
+			<text x="59" y="330" style="font-family: Helvetica-Bold; font-size: 15px;fill: rgb(9%,14%,20%); stroke:none;" transform="translate(0,660) scale(1,-1)">Edge 8002 killed</text>
+			<text x="317.608" y="330" style="font-family: Helvetica-Bold; font-size: 12px;fill: rgb(2%,36%,50%); stroke:none;" transform="translate(0,660) scale(1,-1)">18 req/s median peak</text>
+			<text x="43.44" y="106.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,213) scale(1,-1)">0</text>
+			<path d="M 59,110 L 439,110 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="43.44" y="149.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,299) scale(1,-1)">5</text>
+			<path d="M 59,153 L 439,153 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="37.879999999999995" y="192.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,385) scale(1,-1)">10</text>
+			<path d="M 59,196 L 439,196 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="37.879999999999995" y="235.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,471) scale(1,-1)">15</text>
+			<path d="M 59,239 L 439,239 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="37.879999999999995" y="278.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,557) scale(1,-1)">20</text>
+			<path d="M 59,282 L 439,282 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<path d="M 249,110 L 249,282 Z" style="stroke: rgb(29%,36%,42%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 2, 3;"/>
+			<polyline points="59 110, 106.5 110, 106.5 110, 154 110, 154 110, 201.5 110, 201.5 110, 249 110, 249 264.8, 296.5 264.8, 296.5 161.6, 344 161.6, 344 161.6, 391.5 161.6, 391.5 110, 439 110" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="59 110, 106.5 110, 106.5 110, 154 110, 154 110, 201.5 110, 201.5 110, 249 110, 249 213.2, 296.5 213.2, 296.5 144.4, 344 144.4, 344 161.6, 391.5 161.6, 391.5 144.4, 439 144.4" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="59 110, 106.5 110, 106.5 110, 154 110, 154 110, 201.5 110, 201.5 110, 249 110, 249 264.8, 296.5 264.8, 296.5 170.2, 344 170.2, 344 153, 391.5 153, 391.5 127.2, 439 127.2" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="59 110, 106.5 110, 106.5 110, 154 110, 154 110, 201.5 110, 201.5 110, 249 110, 249 264.8, 296.5 264.8, 296.5 161.6, 344 161.6, 344 161.6, 391.5 161.6, 391.5 127.2, 439 127.2" style="stroke: rgb(2%,36%,50%); stroke-linecap: butt; stroke-width: 2.6; fill: None; fill-rule: evenodd;"/>
+			<polyline points="59 110, 106.5 110, 106.5 110, 154 110, 154 110, 201.5 110, 201.5 110, 249 110, 249 110, 296.5 110, 296.5 110, 344 110, 344 110, 391.5 110, 391.5 110, 439 110" style="stroke: rgb(39%,44%,49%); stroke-linecap: butt; stroke-width: 1.1; fill: None; fill-rule: evenodd; stroke-dasharray: 4, 3;"/>
+			<text x="54.555" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">-4</text>
+			<text x="149.555" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">-2</text>
+			<text x="246.22" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">0</text>
+			<text x="338.3" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">+2</text>
+			<text x="433.3" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">+4</text>
+			<text x="200.0885" y="73" style="font-family: Helvetica; font-size: 11px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,146) scale(1,-1)">Seconds from event</text>
+			<text x="531" y="330" style="font-family: Helvetica-Bold; font-size: 15px;fill: rgb(9%,14%,20%); stroke:none;" transform="translate(0,660) scale(1,-1)">Popular object obj0 expires</text>
+			<text x="796.28" y="330" style="font-family: Helvetica-Bold; font-size: 12px;fill: rgb(2%,36%,50%); stroke:none;" transform="translate(0,660) scale(1,-1)">6 req/s median peak</text>
+			<text x="515.44" y="106.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,213) scale(1,-1)">0</text>
+			<path d="M 531,110 L 911,110 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="515.44" y="149.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,299) scale(1,-1)">5</text>
+			<path d="M 531,153 L 911,153 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="509.88" y="192.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,385) scale(1,-1)">10</text>
+			<path d="M 531,196 L 911,196 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="509.88" y="235.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,471) scale(1,-1)">15</text>
+			<path d="M 531,239 L 911,239 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="509.88" y="278.5" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,557) scale(1,-1)">20</text>
+			<path d="M 531,282 L 911,282 Z" style="stroke: rgb(86%,89%,90%); stroke-linecap: butt; stroke-width: 1;"/>
+			<path d="M 721,110 L 721,282 Z" style="stroke: rgb(29%,36%,42%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 2, 3;"/>
+			<polyline points="531 110, 578.5 110, 578.5 110, 626 110, 626 110, 673.5 110, 673.5 110, 721 110, 721 161.6, 768.5 161.6, 768.5 110, 816 110, 816 110, 863.5 110, 863.5 110, 911 110" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="531 110, 578.5 110, 578.5 110, 626 110, 626 110, 673.5 110, 673.5 110, 721 110, 721 161.6, 768.5 161.6, 768.5 110, 816 110, 816 110, 863.5 110, 863.5 110, 911 110" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="531 110, 578.5 110, 578.5 110, 626 110, 626 110, 673.5 110, 673.5 110, 721 110, 721 161.6, 768.5 161.6, 768.5 110, 816 110, 816 110, 863.5 110, 863.5 110, 911 110" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15; fill: None; fill-rule: evenodd;"/>
+			<polyline points="531 110, 578.5 110, 578.5 110, 626 110, 626 110, 673.5 110, 673.5 110, 721 110, 721 161.6, 768.5 161.6, 768.5 110, 816 110, 816 110, 863.5 110, 863.5 110, 911 110" style="stroke: rgb(2%,36%,50%); stroke-linecap: butt; stroke-width: 2.6; fill: None; fill-rule: evenodd;"/>
+			<polyline points="531 110, 578.5 110, 578.5 110, 626 110, 626 110, 673.5 110, 673.5 110, 721 110, 721 110, 768.5 110, 768.5 110, 816 110, 816 110, 863.5 110, 863.5 110, 911 110" style="stroke: rgb(39%,44%,49%); stroke-linecap: butt; stroke-width: 1.1; fill: None; fill-rule: evenodd; stroke-dasharray: 4, 3;"/>
+			<text x="526.555" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">-4</text>
+			<text x="621.555" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">-2</text>
+			<text x="718.22" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">0</text>
+			<text x="810.3" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">+2</text>
+			<text x="905.3" y="93" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,186) scale(1,-1)">+4</text>
+			<text x="672.0885" y="73" style="font-family: Helvetica; font-size: 11px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,146) scale(1,-1)">Seconds from event</text>
+			<path d="M 59,49 L 83,49 Z" style="stroke: rgb(2%,36%,50%); stroke-linecap: butt; stroke-width: 2.6;"/>
+			<text x="90" y="45" style="font-family: Helvetica; font-size: 11px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,90) scale(1,-1)">Median per second</text>
+			<path d="M 232,49 L 256,49 Z" style="stroke: rgb(54%,73%,80%); stroke-linecap: butt; stroke-width: 1.15;"/>
+			<text x="263" y="45" style="font-family: Helvetica; font-size: 11px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,90) scale(1,-1)">Individual trials</text>
+			<path d="M 386,49 L 410,49 Z" style="stroke: rgb(39%,44%,49%); stroke-linecap: butt; stroke-width: 1.1; stroke-dasharray: 4, 3;"/>
+			<text x="417" y="45" style="font-family: Helvetica; font-size: 11px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,90) scale(1,-1)">No-event control</text>
+			<text x="59" y="21" style="font-family: Helvetica; font-size: 10px;fill: rgb(29%,36%,42%); stroke:none;" transform="translate(0,42) scale(1,-1)">Source: local MiniCDN origin logs · 19 Nov 2026 · commit 59389a3 · warm-up excluded</text>
+		</g>
+	</g>
+</svg>

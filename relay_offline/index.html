@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a20">
+  <title>Relay City · MiniCDN</title>
+  <link rel="stylesheet" href="/game.css">
+  <script type="module" src="/game.js"></script>
+</head>
+<body data-mission="warm">
+  <a class="skip-link" href="#mission-controls">Skip to mission controls</a>
+  <header class="top wrap">
+    <a class="brand" href="/" aria-label="Relay City home"><span class="brand-mark" aria-hidden="true"></span>Relay City</a>
+    <nav aria-label="Campaign missions">
+      <ol class="chapters" id="mission-nav">
+        <li><button type="button" data-mission="warm" aria-current="step"><span class="chapter-number" aria-hidden="true">01</span><span>Warm the Relays<span class="mission-status">Ready</span></span></button></li>
+        <li><button type="button" data-mission="outage" disabled><span class="chapter-number" aria-hidden="true">02</span><span>Relay Offline<span class="mission-status">Locked</span></span></button></li>
+        <li><button type="button" data-mission="expiry" disabled><span class="chapter-number" aria-hidden="true">03</span><span>Replay Stampede<span class="mission-status">Locked</span></span></button></li>
+      </ol>
+    </nav>
+    <button id="review-button" class="quiet top-review" type="button" hidden>Campaign review</button>
+  </header>
+  <main class="wrap">
+    <div class="mission-heading">
+      <div>
+        <h1 id="mission-title">Warm the Relays</h1>
+        <p id="mission-objective">Choose which clips the relays should load before the crowd arrives.</p>
+      </div>
+      <div class="mission-indicator">
+        <span class="signal" id="signal">Awaiting dispatch</span>
+      </div>
+    </div>
+    <div class="deck" id="deck">
+      <section class="brief" aria-labelledby="chapter-title">
+        <div class="dialogue-panel">
+          <div class="scene" data-speaker="nia" aria-hidden="true"><div class="portrait" id="speaker-portrait"></div></div>
+          <div class="scene-copy">
+            <div class="speaker"><strong id="speaker-name">Nia</strong><span id="speaker-role">Festival lead</span></div>
+            <div aria-live="polite" aria-atomic="true">
+              <h2 id="chapter-title">The gates are about to open</h2>
+              <p id="dialogue">The main stage is about to draw a crowd. Which clips should we load first?</p>
+            </div>
+          </div>
+        </div>
+        <div class="action-area" id="mission-controls" tabindex="-1">
+          <fieldset id="prep" disabled>
+            <legend id="prep-title">Preload up to three clips</legend>
+            <p id="prep-note">Each copy costs one request to the origin.</p>
+            <div class="clip-list" id="clips" aria-describedby="prep-note"></div>
+            <p class="budget" id="budget">0 / 3 clips selected</p>
+          </fieldset>
+          <div id="result">
+            <ul id="medals" class="medals" aria-label="Mission score" hidden></ul>
+          </div>
+          <fieldset id="diagnosis" class="diagnosis" hidden>
+            <legend>What caused the origin burst?</legend>
+            <div class="diagnosis-options" id="diagnosis-options">
+              <label><input type="radio" name="diagnosis" value="duplicate"> Several requests missed the same expired copy.</label>
+              <label><input type="radio" name="diagnosis" value="eviction"> The cache evicted the replay to make room.</label>
+              <label><input type="radio" name="diagnosis" value="routing"> A failed relay sent viewers to backups.</label>
+            </div>
+            <p id="diagnosis-feedback" role="status"></p>
+          </fieldset>
+          <p id="error" class="error" role="alert" hidden></p>
+          <div class="command-buttons">
+            <button id="action" class="play" type="button" disabled>Connecting to the relays</button>
+            <button id="retry" class="quiet" type="button" hidden>Retry mission</button>
+          </div>
+          <details class="hint" id="mission-hint">
+            <summary>Mission hint</summary>
+            <p id="hint-copy"></p>
+          </details>
+          <noscript><p class="error">Enable JavaScript to play the campaign.</p></noscript>
+        </div>
+      </section>
+      <div class="operations">
+        <section class="world" id="world" aria-label="Live harbor relay map">
+          <div class="world-art" aria-hidden="true"></div>
+          <div class="map" id="map" role="group" aria-label="Harbor relay map">
+            <canvas class="routes" id="routes" aria-hidden="true"></canvas>
+            <div class="audience">
+              <div class="viewers">
+                <div class="viewer" data-viewer="0"><div class="sprite" aria-hidden="true"></div><span>Jo</span></div>
+                <div class="viewer" data-viewer="1"><div class="sprite" aria-hidden="true"></div><span>Amir</span></div>
+                <div class="viewer" data-viewer="2"><div class="sprite" aria-hidden="true"></div><span>Luz</span></div>
+                <div class="viewer" data-viewer="3"><div class="sprite" aria-hidden="true"></div><span>Kit</span></div>
+              </div>
+              <strong class="map-label">Festival crowd</strong>
+            </div>
+            <div class="node" data-port="8001"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Relay A</strong><small>8001</small></div></div>
+            <div class="node" data-port="8002"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Relay B</strong><small>8002</small></div><button class="relay-switch" id="relay-switch" type="button" aria-label="Take Relay B offline from the map" hidden>Take offline</button></div>
+            <div class="node" data-port="8003"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Relay C</strong><small>8003</small></div></div>
+            <div class="node origin" id="origin"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Origin archive</strong><small>8000</small></div></div>
+          </div>
+          <div class="world-footer"><span id="viewer-quote">Jo · “I’m waiting for the encore.”</span><span class="route-key" aria-label="Map legend"><i></i> Delivery <i></i> Reroute</span></div>
+        </section>
+        <section class="traffic" aria-labelledby="traffic-title">
+          <div class="section-head"><h2 id="traffic-title">Origin traffic</h2><span class="unit">Requests per sample</span></div>
+          <canvas id="traffic-chart" role="img" aria-label="Origin traffic has not started"></canvas>
+          <dl class="stats">
+            <div><dt id="current-label">Latest origin</dt><dd id="current">—</dd></div>
+            <div><dt id="peak-label">Peak sample</dt><dd id="peak">—</dd></div>
+            <div><dt id="served-label">Delivered</dt><dd id="served">0</dd></div>
+            <div><dt id="secondary-label">Cache hits</dt><dd id="failovers">0</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+    <section class="campaign-review" id="campaign-review" tabindex="-1" aria-labelledby="review-title" hidden>
+      <div class="review-heading"><h2 id="review-title">Campaign review</h2><button class="quiet" id="close-review" type="button">Back to missions</button></div>
+      <ul id="review-results"></ul>
+    </section>
+  </main>
+</body>
+</html>

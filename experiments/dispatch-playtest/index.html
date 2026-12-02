@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay City · Dispatch playtest</title>
+<style>
+  :root { color-scheme: dark; --ground:#111e23; --surface:#192b30; --ink:#f7ecd3; --mute:#b8c9c4; --rule:#485e5e; --live:#b9efc8; --warn:#ffd19d; font: 16px/1.45 system-ui,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ground); color:var(--ink); }
+  main { width:min(860px,calc(100% - 32px)); margin:24px auto 40px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--rule); padding-bottom:14px; }
+  h1,h2,p { margin:0; }
+  h1 { font:italic 700 clamp(2.2rem,7vw,3.8rem)/1 Georgia,serif; letter-spacing:-.035em; }
+  h2 { font-size:1.04rem; }
+  p,summary { color:var(--mute); }
+  button { min-height:44px; padding:8px 12px; border:1px solid var(--rule); border-radius:4px; background:var(--surface); color:var(--ink); font:inherit; font-weight:650; text-align:left; cursor:pointer; }
+  button:hover:enabled { border-color:var(--live); }
+  button:focus-visible,summary:focus-visible { outline:3px solid var(--warn); outline-offset:3px; }
+  button:disabled { color:var(--mute); cursor:default; }
+  button[aria-pressed="true"] { background:#294338; border-color:var(--live); color:var(--live); }
+  .label { font-size:.8rem; color:var(--mute); }
+  .forecast { margin:18px 0 16px; }
+  #forecast { margin-top:5px; }
+  #budget { margin-top:4px; }
+  .board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:8px 0; }
+  .board button strong,.board button span,.clips button span { display:block; }
+  .board button { min-height:96px; padding:10px; }
+  .board button[data-offline="true"] { border-style:dashed; }
+  .board button[data-queued="true"] { border-color:var(--warn); }
+  .board .cache { margin-top:5px; line-height:1.2; }
+  .clips,.commands { display:flex; flex-wrap:wrap; gap:8px; }
+  .clips button { flex:1 1 11rem; }
+  #move { min-height:2.8em; margin:8px 0; font-size:.93rem; }
+  .commit { background:var(--live); border-color:var(--live); color:#10291e; }
+  .commit:disabled { background:var(--surface); border-color:var(--rule); }
+  dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:16px 0 0; padding:12px 0 0; border-top:1px solid var(--rule); }
+  dt { color:var(--mute); font-size:.8rem; }
+  dd { margin:0; font-size:1.4rem; font-variant-numeric:tabular-nums; }
+  #history { margin:12px 0 0; padding-left:20px; }
+  #history li { padding:4px 0; color:var(--mute); }
+  #previous { margin-top:8px; }
+  details { margin-top:14px; font-size:.87rem; }
+  summary { cursor:pointer; }
+  details p { margin-top:6px; }
+  @media(max-width:440px) { main { width:calc(100% - 24px); margin-top:16px; } .board { gap:5px; } .board button { padding:7px; font-size:.87rem; } .clips button { flex-basis:8rem; } }
+</style>
+<main>
+  <header>
+    <div><p class="label">Relay City control playtest</p><h1>Keep the replay moving</h1></div>
+    <button id="scenario" type="button">New route</button>
+  </header>
+  <section class="forecast" aria-labelledby="forecast-heading">
+    <h2 id="forecast-heading"></h2>
+    <p id="forecast"></p>
+    <p id="budget" class="label"></p>
+  </section>
+  <h2 id="clip-heading">Choose a clip</h2>
+  <div class="clips" role="group" aria-labelledby="clip-heading">
+    <button type="button" data-clip="replay" aria-pressed="false">Encore replay<span class="label"></span></button>
+    <button type="button" data-clip="stage" aria-pressed="false">Stage camera<span class="label"></span></button>
+  </div>
+  <h2 id="relays-heading" style="margin-top:12px">Stage it on a relay</h2>
+  <div class="board" role="group" aria-labelledby="relays-heading">
+    <button type="button" data-relay="A"><strong>Relay A</strong><span class="label"></span><span class="cache"></span></button>
+    <button type="button" data-relay="B"><strong>Relay B</strong><span class="label"></span><span class="cache"></span></button>
+    <button type="button" data-relay="C"><strong>Relay C</strong><span class="label"></span><span class="cache"></span></button>
+  </div>
+  <p id="move" role="status" aria-atomic="true"></p>
+  <div class="commands">
+    <button type="button" class="commit" id="send">Send audience wave</button>
+    <button type="button" id="undo">Undo planned copy</button>
+    <button type="button" id="retry" hidden>Try same route</button>
+  </div>
+  <dl aria-label="Current run results">
+    <div><dt>On time</dt><dd id="on-time">0</dd></div>
+    <div><dt>Late</dt><dd id="late">0</dd></div>
+    <div><dt>Total origin fetches</dt><dd id="origin">0</dd></div>
+  </dl>
+  <ol id="history" aria-label="Wave results"></ol>
+  <p id="previous" class="label" hidden></p>
+  <details>
+    <summary>Rules and simulation limits</summary>
+    <p>Each relay has one reserved slot. The opening copy was seeded to last both waves. Placed copies stay fresh for one wave. Each staged copy costs one prep ticket and one origin fetch, completed before the audience wave. A miss goes straight to the origin and leaves the reserved slot unchanged. Five audience fetches per wave can finish before the cutoff. The rest arrive late. These are playtest rules with synthetic traffic and fixed per-key routes.</p>
+  </details>
+</main>
+<script>
+  'use strict';
+  const scenarios = [
+    { name:'Festival surge', down:'B', fallback:'A', waves:[{ replay:6, stage:5 },{ replay:2, stage:8 }] },
+    { name:'Afterparty surge', down:'A', fallback:'C', waves:[{ replay:4, stage:6 },{ replay:8, stage:2 }] },
+  ];
+  const clips = { replay:'Encore replay', stage:'Stage camera' };
+  const preparationLimit = 2;
+  const onTimeFetches = 5;
+
+  function newDispatch(index, prior = null) {
+    const plan = scenarios[index];
+    return { index, wave:0, prep:0, pending:null, selected:null, previous:prior, rounds:[],
+      cache:{ [plan.fallback]:{ clip:'stage', expires:plan.waves.length } } };
+  }
+
+  function sendWave(run) {
+    const plan = scenarios[run.index];
+    const requests = plan.waves[run.wave];
+    if (!requests) return run;
+    const cache = { ...run.cache };
+    if (run.pending) cache[run.pending.relay] = { clip:run.pending.clip, expires:run.wave + 1 };
+    const activeCopy = cache[plan.fallback];
+    const hits = activeCopy && activeCopy.expires > run.wave ? requests[activeCopy.clip] : 0;
+    const total = requests.replay + requests.stage;
+    const audience = total - hits;
+    const late = Math.max(0, audience - onTimeFetches);
+    return { ...run, wave:run.wave + 1, prep:run.prep + Number(Boolean(run.pending)),
+      cache, pending:null, selected:null, rounds:[...run.rounds, { hits, audience, late, total }] };
+  }
+
+  function summarize(run) {
+    return run.rounds.reduce((sum, round) => ({
+      onTime:sum.onTime + round.total - round.late, late:sum.late + round.late,
+      origin:sum.origin + round.audience,
+    }), { onTime:0, late:0, origin:run.prep });
+  }
+
+  let state = newDispatch(0);
+  const byId = id => document.getElementById(id);
+  const put = (id, value) => { byId(id).textContent = value; };
+  const clipButtons = document.querySelectorAll('[data-clip]');
+  const relayButtons = document.querySelectorAll('[data-relay]');
+
+  function render() {
+    const plan = scenarios[state.index];
+    const wave = plan.waves[state.wave];
+    const totals = summarize(state);
+    const finished = !wave;
+    put('forecast-heading', finished ? `${plan.name} complete` : `${plan.name} · Wave ${state.wave + 1} of ${plan.waves.length}`);
+    put('forecast', finished
+      ? 'Try the same traffic with a different plan, or take a new route.'
+      : `Relay ${plan.down} is offline for this wave. Encore replay falls back to ${plan.fallback}, where Stage camera already routes.`);
+    put('budget', `${preparationLimit - state.prep} prep tickets left · ${onTimeFetches} audience origin fetches fit before the cutoff`);
+
+    for (const button of clipButtons) {
+      const clip = button.dataset.clip;
+      button.disabled = finished;
+      button.setAttribute('aria-pressed', String(state.selected === clip));
+      button.querySelector('span').textContent = wave ? `${wave[clip]} incoming requests` : 'Wave finished';
+    }
+    for (const button of relayButtons) {
+      const relay = button.dataset.relay;
+      const copy = state.cache[relay];
+      const offline = relay === plan.down;
+      const pending = state.pending?.relay === relay;
+      const fresh = copy && copy.expires > state.wave;
+      button.dataset.offline = String(offline);
+      button.dataset.queued = String(pending);
+      button.disabled = finished || offline || !state.selected || state.prep >= preparationLimit || (fresh && copy.clip === state.selected);
+      button.querySelector('.label').textContent = offline ? 'Offline' : relay === plan.fallback ? 'Audience destination' : 'Available';
+      button.querySelector('.cache').textContent = pending ? `${clips[state.pending.clip]} queued` : !copy ? 'Empty slot'
+        : fresh ? `${clips[copy.clip]} · ${copy.expires - state.wave} wave${copy.expires - state.wave === 1 ? '' : 's'} fresh`
+        : `${clips[copy.clip]} · expired`;
+    }
+
+    const latest = state.rounds.at(-1);
+    const queued = state.pending;
+    const currentCopy = queued ? state.cache[queued.relay] : null;
+    let message = 'Select a clip, then tap a relay slot. You can also send the wave with the current copies.';
+    if (queued) {
+      const forecastHits = queued.relay === plan.fallback ? wave[queued.clip] : 0;
+      message = `${clips[queued.clip]} queued for Relay ${queued.relay}. 1 prep fetch${currentCopy ? ` · replaces ${clips[currentCopy.clip]}` : ''}. ${forecastHits} incoming requests can use this copy.`;
+    } else if (state.selected) {
+      message = state.prep >= preparationLimit ? 'All prep tickets have been used. Send the wave with the current copies.'
+        : `Choose a relay for ${clips[state.selected]}. Requests will still follow the forecasted route.`;
+    } else if (latest) {
+      message = `Last wave: ${latest.hits} cache hits, ${latest.audience} audience origin fetches, ${latest.late} late.`;
+    }
+    put('move', message);
+    byId('send').disabled = finished;
+    byId('undo').disabled = !queued;
+    byId('retry').hidden = !finished;
+    put('on-time', totals.onTime);
+    put('late', totals.late);
+    put('origin', totals.origin);
+    byId('history').replaceChildren(...state.rounds.map(round => {
+      const line = document.createElement('li');
+      line.textContent = `${round.hits} hits · ${round.audience} audience fetches · ${round.late} late of ${round.total} requests`;
+      return line;
+    }));
+    byId('previous').hidden = !state.previous;
+    if (state.previous) put('previous', `Previous run on this route: ${state.previous.onTime} on time · ${state.previous.late} late · ${state.previous.origin} total origin fetches.`);
+  }
+
+  for (const button of clipButtons) button.addEventListener('click', () => {
+    state.selected = button.dataset.clip;
+    if (state.pending?.clip !== state.selected) state.pending = null;
+    render();
+  });
+  for (const button of relayButtons) button.addEventListener('click', () => {
+    state.pending = { clip:state.selected, relay:button.dataset.relay };
+    render();
+  });
+  byId('send').addEventListener('click', () => {
+    state = sendWave(state);
+    render();
+    if (!byId('retry').hidden) byId('retry').focus();
+  });
+  byId('undo').addEventListener('click', () => {
+    state.pending = null;
+    render();
+    byId('send').focus();
+  });
+  byId('retry').addEventListener('click', () => {
+    state = newDispatch(state.index, summarize(state));
+    render();
+    clipButtons[0].focus();
+  });
+  byId('scenario').addEventListener('click', () => {
+    state = newDispatch(state.index === 0 ? 1 : 0);
+    render();
+    clipButtons[0].focus();
+  });
+  render();
+</script>
+</html>

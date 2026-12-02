@@ -4,6 +4,7 @@ import hashlib
 import random
 import time
 import urllib.request
+from typing import NamedTuple
 
 EDGES = ["http://localhost:8001", "http://localhost:8002", "http://localhost:8003"]
 KEYS = [f"obj{i}" for i in range(90)]
@@ -16,20 +17,34 @@ def rank_edges(key, edges):
                   reverse=True)
 
 
-def get(key):
+class Delivery(NamedTuple):
+    home: str
+    edge: str
+    cache: str
+    milliseconds: float
+
+
+def fetch(key):
     ranked = rank_edges(key, EDGES)
     home = ranked[0]
+    start = time.monotonic()
     for edge in ranked:
-        start = time.monotonic()
         try:
             with urllib.request.urlopen(edge + "/obj/" + key, timeout=1) as resp:
                 resp.read()
                 ms = (time.monotonic() - start) * 1000
-                note = "" if edge == home else f"failover ({home[-4:]} unavailable)"
-                return f"{key:6} -> edge {edge[-4:]}  {resp.headers['X-Cache']:4}  {ms:4.0f} ms  {note}"
+                return Delivery(home, edge, resp.headers['X-Cache'], ms)
         except OSError:  # Down or timed out: try this key's next-ranked edge.
             continue
-    return f"{key:6} -> ALL EDGES DOWN"
+
+
+def get(key):
+    delivery = fetch(key)
+    if delivery is None:
+        return f"{key:6} -> ALL EDGES DOWN"
+    home, edge, cache, ms = delivery
+    note = "" if edge == home else f"failover ({home[-4:]} unavailable)"
+    return f"{key:6} -> edge {edge[-4:]}  {cache:4}  {ms:4.0f} ms  {note}"
 
 
 if __name__ == "__main__":

@@ -1,0 +1,77 @@
+{
+  "commit": "59389a3ed6c8597be02c6dc829410a5d8d364473",
+  "started_utc": "2026-11-19T15:25:25.836741+00:00",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "python": "3.14.6",
+  "offered_requests_per_s": 60,
+  "workers": 16,
+  "seconds_before_and_after_event": 4,
+  "hot_key": "obj0",
+  "event_edge": "http://localhost:8002",
+  "trials": [
+    {
+      "scenario": "edge_crash",
+      "trial": 0,
+      "control": true,
+      "warm_objects": 82,
+      "origin_log_requests": 82,
+      "crash_completed_offset_s": null
+    },
+    {
+      "scenario": "edge_crash",
+      "trial": 1,
+      "control": false,
+      "warm_objects": 82,
+      "origin_log_requests": 112,
+      "crash_completed_offset_s": 0.007485959000405273
+    },
+    {
+      "scenario": "edge_crash",
+      "trial": 2,
+      "control": false,
+      "warm_objects": 73,
+      "origin_log_requests": 99,
+      "crash_completed_offset_s": 0.004810665999684716
+    },
+    {
+      "scenario": "edge_crash",
+      "trial": 3,
+      "control": false,
+      "warm_objects": 76,
+      "origin_log_requests": 108,
+      "crash_completed_offset_s": 0.0050142919999416335
+    },
+    {
+      "scenario": "hot_expiry",
+      "trial": 0,
+      "control": true,
+      "warm_objects": 61,
+      "origin_log_requests": 61,
+      "crash_completed_offset_s": null
+    },
+    {
+      "scenario": "hot_expiry",
+      "trial": 1,
+      "control": false,
+      "warm_objects": 61,
+      "origin_log_requests": 67,
+      "crash_completed_offset_s": null
+    },
+    {
+      "scenario": "hot_expiry",
+      "trial": 2,
+      "control": false,
+      "warm_objects": 62,
+      "origin_log_requests": 68,
+      "crash_completed_offset_s": null
+    },
+    {
+      "scenario": "hot_expiry",
+      "trial": 3,
+      "control": false,
+      "warm_objects": 62,
+      "origin_log_requests": 68,
+      "crash_completed_offset_s": null
+    }
+  ]
+}

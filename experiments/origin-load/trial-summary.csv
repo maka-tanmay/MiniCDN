@@ -1,0 +1,9 @@
+scenario,trial,baseline_requests_per_s,first_second_requests,peak_post_requests_per_s,post_window_origin_requests,post_window_distinct_origin_keys,post_window_hot_key_origin_requests,origin_requests_outside_measurement_after_warmup,client_requests,client_errors,client_failovers_to_8001,client_failovers_to_8003,peak_in_flight_client_requests,max_client_scheduling_lag_ms
+edge_crash,0,0.0,0,0,0,0,0,0,480,0,0,0,1,13.63
+edge_crash,1,0.0,18,18,30,22,3,0,480,0,81,51,9,12.56
+edge_crash,2,0.0,12,12,26,17,5,0,480,0,77,41,16,165.95
+edge_crash,3,0.0,18,18,32,22,4,0,480,0,90,38,9,27.17
+hot_expiry,0,0.0,0,0,0,0,0,0,480,0,0,0,2,13.55
+hot_expiry,1,0.0,6,6,6,1,6,0,480,0,0,0,6,8.67
+hot_expiry,2,0.0,6,6,6,1,6,0,480,0,0,0,6,12.82
+hot_expiry,3,0.0,6,6,6,1,6,0,480,0,0,0,6,20.77
