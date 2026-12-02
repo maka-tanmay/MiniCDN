@@ -33,6 +33,16 @@ class RoutingTests(unittest.TestCase):
         self.assertIn(f"edge {backup[-4:]}", result)
         self.assertIn("failover", result)
 
+    def test_delivery_latency_includes_failed_attempts(self):
+        response = MagicMock()
+        response.__enter__.return_value.headers = {"X-Cache": "HIT"}
+        with (
+            patch("client.urllib.request.urlopen", side_effect=[OSError(), response]),
+            patch("client.time.monotonic", side_effect=[10, 11.01]),
+        ):
+            delivery = client.fetch("obj0")
+        self.assertAlmostEqual(delivery.milliseconds, 1010)
+
 
 class ExpiryTests(unittest.TestCase):
     def test_hits_do_not_extend_ttl_and_expiry_refetches_from_origin(self):
