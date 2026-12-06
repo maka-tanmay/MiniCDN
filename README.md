@@ -2,7 +2,31 @@
 
 A small content delivery network that runs as separate Python processes on one laptop: one origin server, three caching edges, clients and a status view. Course project for IL18105 Distributed Systems.
 
-## Run the demo
+## Relay City
+
+```sh
+python3 -B relay_offline.py
+```
+
+[Open the local game](http://127.0.0.1:8765/) · [Screenshots and review](https://github.com/maka-tanmay/MiniCDN/pull/1)
+
+## Tests
+
+```sh
+python3 -B -m unittest -v
+```
+
+## Origin load benchmark
+
+```sh
+benchmark_dir=$(mktemp -d)
+python3 -B experiments/origin-load/run.py "$benchmark_dir"
+python3 -B experiments/origin-load/summarize.py "$benchmark_dir"
+```
+
+[Experiment methods and results](experiments/origin-load/experiment-notes.md) · [Separate dispatch playtest](experiments/dispatch-playtest/index.html)
+
+## Terminal demo
 
 You need Python 3 (standard library only). `demo.sh` uses macOS Terminal to open the windows; on other systems, run each process by hand.
 
@@ -47,9 +71,9 @@ Origin requests per second during one `--auto` run. With warm caches the origin 
 
 ## How it works
 
-- Each client hashes the key with `crc32` to pick a home edge (`crc32(key) % 3`), so all clients send a given object to the same edge.
+- [Rendezvous routing and failover](client.py)
 - Each edge is an LRU cache of 50 objects (`OrderedDict`). On a miss it fetches from the origin, which waits 200 ms to act like a distant server.
-- If the home edge refuses the connection or times out after 1 s, the client tries the next edge in order.
+- [Cache expiration and eviction](edge.py)
 - `status.py` polls every node's `/stats` once a second and appends the origin's requests per second to `origin_load.csv`.
 
 ## Files
@@ -63,16 +87,3 @@ Origin requests per second during one `--auto` run. With warm caches the origin 
 | `demo.sh` | Opens the six windows on macOS; `--auto` runs the failure demo |
 | `docs/origin_load.png` | Origin load chart from a recorded run |
 | `docs/proposal.pdf` | Original project proposal |
-
-## Status and next steps
-
-This is the progress demo. Not built yet:
-
-- consistent hashing, so a failed edge's objects spread over the others instead of all moving to one neighbor
-- replication of popular objects across edges
-- TTL and versioning, so cached objects can expire and be updated
-- the mapping service that tracks edge health and routes clients
-- fault injection for delayed and dropped messages and for partitions
-- scale tests with more edges and clients
-
-The plan runs to Week 14, with the final report and debrief after that.
