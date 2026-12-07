@@ -1,0 +1,162 @@
+"""Run real-process checks with MINICDN_INTEGRATION=1 python3 -B -m unittest -v test_chaos."""
+
+import json
+import os
+import queue
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from email.message import Message
+from pathlib import Path
+from unittest.mock import Mock
+
+from chaos import ChaosLab
+from relay_offline import GameHandler
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+class ChaosBoundaryTests(unittest.TestCase):
+    def test_invalid_scenarios_do_not_start_a_worker(self):
+        lab = ChaosLab()
+        before = lab.snapshot()
+        for scenario in ("unknown", None, [], {}, 1):
+            with self.subTest(scenario=scenario), self.assertRaises(ValueError):
+                lab.start(scenario)
+            self.assertEqual(lab.snapshot(), before)
+            self.assertIsNone(lab.worker)
+
+    def test_cross_origin_action_is_rejected_before_it_can_start_processes(self):
+        handler = GameHandler.__new__(GameHandler)
+        handler.path = "/api/chaos"
+        handler.headers = Message()
+        handler.headers["Host"] = "127.0.0.1:8765"
+        handler.headers["Origin"] = "https://unrelated.example"
+        handler.headers["Content-Type"] = "application/json"
+        handler.server = Mock(game_host="127.0.0.1:8765")
+        handler.send_error = Mock()
+        handler.rfile = Mock()
+
+        handler.do_POST()
+
+        handler.send_error.assert_called_once_with(403)
+        handler.rfile.read.assert_not_called()
+
+
+@unittest.skipUnless(os.environ.get("MINICDN_INTEGRATION") == "1",
+                     "Set MINICDN_INTEGRATION=1 to run the real local fault scenarios.")
+class ChaosIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.process = subprocess.Popen(
+            [sys.executable, "-uB", "relay_offline.py", "--port", "0"],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+        cls.addClassCleanup(cls.stop_server)
+        lines = queue.Queue()
+
+        def capture_output():
+            for line in cls.process.stdout:
+                lines.put(line)
+
+        cls.reader = threading.Thread(target=capture_output, daemon=True)
+        cls.reader.start()
+        deadline = time.monotonic() + 10
+        output = []
+        while time.monotonic() < deadline:
+            try:
+                line = lines.get(timeout=0.1)
+            except queue.Empty:
+                if cls.process.poll() is not None:
+                    break
+                continue
+            output.append(line)
+            match = re.search(r"http://127\.0\.0\.1:\d+", line)
+            if match:
+                cls.url = match.group()
+                return
+        raise RuntimeError("The game server did not start. " + "".join(output))
+
+    @classmethod
+    def stop_server(cls):
+        if cls.process.poll() is None:
+            cls.process.send_signal(signal.SIGINT)
+            try:
+                cls.process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                cls.process.kill()
+                cls.process.wait(timeout=5)
+        cls.reader.join(timeout=2)
+        cls.process.stdout.close()
+
+    def request(self, data=None, origin=None):
+        body = None if data is None else json.dumps(data).encode()
+        headers = {"Content-Type": "application/json", "Origin": origin or self.url}
+        request = urllib.request.Request(self.url + "/api/chaos", body, headers)
+        with urllib.request.urlopen(request, timeout=3) as response:
+            return json.load(response)
+
+    def test_real_faults_and_recovery(self):
+        self.assertEqual(self.request()["phase"], "idle")
+        with self.assertRaises(urllib.error.HTTPError) as rejected:
+            self.request({"scenario": "unknown"})
+        self.assertEqual(rejected.exception.code, 400)
+        rejected.exception.close()
+        self.assertEqual(self.request()["phase"], "idle")
+
+        for scenario in ("crash", "flaky", "partition"):
+            with self.subTest(scenario=scenario):
+                state = self.request({"scenario": scenario})
+                self.assertIn(state["phase"], {"starting", "baseline"})
+                with self.assertRaises(urllib.error.HTTPError) as busy:
+                    self.request({"scenario": scenario})
+                self.assertEqual(busy.exception.code, 400)
+                busy.exception.close()
+
+                deadline = time.monotonic() + 90
+                while state["phase"] not in {"complete", "error"} and time.monotonic() < deadline:
+                    time.sleep(0.1)
+                    state = self.request()
+                self.assertEqual(state["phase"], "complete", state)
+                self.assertEqual(state["scenario"], scenario)
+                self.assert_scenario_evidence(scenario, state)
+
+    def assert_scenario_evidence(self, scenario, state):
+        samples = state["samples"]
+        self.assertEqual(len(samples), 11)
+        self.assertEqual([sample["second"] for sample in samples], list(range(1, 12)))
+        phases = {sample["phase"] for sample in samples}
+        self.assertTrue({"baseline", "fault", "recovery"}.issubset(phases), phases)
+        fault = [sample for sample in samples if sample["phase"] == "fault"]
+        recovery = [sample for sample in samples if sample["phase"] == "recovery"]
+        self.assertGreater(sum(sample["failovers"] for sample in fault), 0)
+        self.assertGreater(sum(sample["delivered"] for sample in fault), 0)
+        self.assertEqual(sum(sample["errors"] for sample in samples), 0)
+        self.assertEqual(sum(sample["delivered"] + sample["errors"] for sample in samples), 132)
+        self.assertTrue(state["result"]["stable"], state["result"])
+        self.assertTrue(all(sample["origin"] >= 0 and sample["p95_ms"] >= 0 for sample in samples))
+        self.assertTrue(all(sample["elapsed_s"] > 0 for sample in samples))
+        self.assertTrue(all(sample["failovers"] == 0 for sample in recovery[-2:]))
+        self.assertTrue(all(sample["origin"] == 0 and sample["relay_b"] > 0 for sample in recovery[-2:]))
+        for phase in ("baseline", "fault", "recovery"):
+            for name, value in state["result"][phase].items():
+                self.assertEqual(value, sum(sample[name] for sample in samples if sample["phase"] == phase))
+        if scenario == "crash":
+            self.assertTrue(all(sample["relay_b"] == 0 for sample in fault))
+        elif scenario == "flaky":
+            self.assertGreater(sum(sample["delayed"] for sample in fault), 0)
+            self.assertGreater(sum(sample["dropped"] for sample in fault), 0)
+        else:
+            self.assertGreater(sum(sample["blocked"] for sample in fault), 0)
+            self.assertGreater(sum(sample["relay_b"] for sample in fault), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

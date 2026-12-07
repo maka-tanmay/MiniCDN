@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import client
+from chaos import ChaosLab
 
 ROOT = Path(__file__).resolve().parent
 ORIGIN = "http://localhost:8000"
@@ -35,6 +36,7 @@ KEY_NAMES["obj13"] = "Harbor crowd"
 CANDIDATES = [key for key in client.KEYS if client.rank_edges(key, client.EDGES)[0] == TARGET][:6]
 ASSETS = {
     "/": "index.html", "/game.js": "game.js", "/game.css": "game.css",
+    "/chaos": "chaos.html", "/chaos.js": "chaos.js", "/chaos.css": "chaos.css",
     "/vale.webp": "vale.webp", "/viewers.webp": "viewers.webp",
     "/harbor.webp": "harbor.webp", "/crew.webp": "crew.webp",
     "/vendor/anime.esm.min.js": "vendor/anime.esm.min.js",
@@ -425,6 +427,8 @@ class GameHandler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == "/api/state":
             return self.send_json(self.server.mission.snapshot())
+        if self.path == "/api/chaos":
+            return self.send_json(self.server.chaos.snapshot())
         if self.path in ASSETS:
             path = ROOT / "relay_offline" / ASSETS[self.path]
             if path.is_file():
@@ -437,7 +441,7 @@ class GameHandler(BaseHTTPRequestHandler):
                 or self.headers.get_content_type() != "application/json"):
             return self.send_error(403)
         action = self.path.removeprefix("/api/")
-        if action not in {"start", "crash", "burst", "retry", "select"}:
+        if action not in {"start", "crash", "burst", "retry", "select", "chaos"}:
             return self.send_error(404)
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -446,6 +450,9 @@ class GameHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Invalid action payload.")
+            if action == "chaos":
+                self.server.chaos.start(data.get("scenario"))
+                return self.send_json(self.server.chaos.snapshot())
             self.server.mission.action(action, data)
         except ValueError as error:
             return self.send_json({"error": str(error)}, 400)
@@ -462,12 +469,16 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", args.port), GameHandler) as server:
         server.game_host = f"127.0.0.1:{server.server_port}"
         server.mission = Mission()
+        server.chaos = ChaosLab()
         print(f"Play Relay City at http://{server.game_host}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
-            server.mission.stop.set()
-            if server.mission.worker:
-                server.mission.worker.join()
+            runs = (server.mission, server.chaos)
+            for run in runs:
+                run.stop.set()
+            for run in runs:
+                if run.worker:
+                    run.worker.join()

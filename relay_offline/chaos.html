@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a20">
+  <title>Chaos lab · Relay City</title>
+  <link rel="stylesheet" href="/chaos.css">
+  <script src="/chaos.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">◇ Relay City</a>
+    <a href="/">Back to campaign</a>
+  </header>
+  <main>
+    <div class="heading">
+      <div>
+        <h1>Chaos lab</h1>
+        <p>Inject a fault and follow real requests through disruption and recovery.</p>
+      </div>
+      <span id="status" role="status">Connecting…</span>
+    </div>
+    <div class="layout">
+      <section class="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Put Relay B under pressure</h2>
+        <div class="choices">
+          <button type="button" data-scenario="crash" disabled><strong>Crash &amp; restart</strong><span>Stop Relay B’s process, then bring it back.</span></button>
+          <button type="button" data-scenario="flaky" disabled><strong>Delay &amp; loss</strong><span>Slow or drop connections to Relay B.</span></button>
+          <button type="button" data-scenario="partition" disabled><strong>Partition &amp; heal</strong><span>Cut Relay B’s link to the origin, then reconnect it.</span></button>
+        </div>
+        <p id="notice" role="alert" hidden></p>
+        <noscript><p>Enable JavaScript to run the lab.</p></noscript>
+      </section>
+      <section class="network" aria-label="Measured network activity">
+        <div class="world" id="world">
+          <div class="world-title"><strong id="scenario">Awaiting dispatch</strong><span>Latest sample</span></div>
+          <div class="nodes" aria-label="Request routes">
+            <div class="node viewers">Viewers</div>
+            <span class="link ingress" aria-hidden="true">→</span>
+            <div class="node relay">Relay B <span id="relay-state">Ready</span></div>
+            <span class="link uplink" aria-hidden="true">→</span>
+            <div class="node origin">Origin <span id="origin-state">Ready</span></div>
+            <span class="link branch" aria-hidden="true">↘</span>
+            <div class="node backups" id="backups">Relays A + C <span id="backup-state">Ready</span></div>
+            <span class="link return" aria-hidden="true">↗</span>
+          </div>
+          <p id="world-caption">Select a fault to begin a measured run.</p>
+        </div>
+        <ol class="phases" aria-label="Run phases">
+          <li data-phase="baseline">Baseline</li>
+          <li data-phase="fault">Fault active</li>
+          <li data-phase="recovery">Recovery</li>
+        </ol>
+        <dl class="metrics">
+          <div><dt>Delivered</dt><dd id="delivered">—</dd></div>
+          <div><dt>Errors</dt><dd id="errors">—</dd></div>
+          <div><dt>Failovers</dt><dd id="failovers">—</dd></div>
+          <div><dt>Origin requests</dt><dd id="origin">—</dd></div>
+          <div><dt>Latest p95</dt><dd id="p95">—</dd></div>
+        </dl>
+        <div class="chart-wrap">
+          <div class="section-heading"><h2>Origin traffic</h2><span>Requests per sample</span></div>
+          <div id="chart" class="chart" role="img" aria-label="No samples yet"></div>
+        </div>
+      </section>
+    </div>
+    <section class="evidence" aria-labelledby="evidence-title">
+      <div class="section-heading"><h2 id="evidence-title">Phase evidence</h2><span id="outcome" role="status">Waiting for a run</span></div>
+      <div class="table-scroll" role="region" aria-label="Phase evidence table" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Phase</th><th scope="col">Delivered</th><th scope="col">Errors</th><th scope="col">Failovers</th><th scope="col">Relay B</th><th scope="col">Origin</th><th scope="col">Peak p95</th><th scope="col">Fault events</th></tr></thead>
+          <tbody id="evidence"></tbody>
+        </table>
+      </div>
+      <p class="note">Recovery passes when Relay B serves requests with zero delivery errors and zero origin requests in each of the final two samples.</p>
+    </section>
+  </main>
+</body>
+</html>

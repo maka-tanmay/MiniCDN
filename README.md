@@ -8,12 +8,13 @@ A small content delivery network that runs as separate Python processes on one l
 python3 -B relay_offline.py
 ```
 
-[Open the local game](http://127.0.0.1:8765/) · [Screenshots and review](https://github.com/maka-tanmay/MiniCDN/pull/1)
+[Open the local game](http://127.0.0.1:8765/) · [Chaos lab](http://127.0.0.1:8765/chaos) · [Campaign screenshots](https://github.com/maka-tanmay/MiniCDN/pull/1)
 
 ## Tests
 
 ```sh
 python3 -B -m unittest -v
+MINICDN_INTEGRATION=1 python3 -B -m unittest -v test_chaos
 ```
 
 ## Origin load benchmark

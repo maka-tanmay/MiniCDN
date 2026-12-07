@@ -1,5 +1,6 @@
 # Origin: the authoritative server. Slow on purpose, and counts every request it serves.
 # Run: python3 origin.py
+import argparse
 import json
 import threading
 import time
@@ -36,6 +37,10 @@ class OriginHandler(BaseHTTPRequestHandler):
         pass  # replaced by the request # lines above
 
 
-print(f"origin on port {PORT}")
-# one thread per request, so concurrent misses each wait 200 ms instead of queueing
-ThreadingHTTPServer(("localhost", PORT), OriginHandler).serve_forever()
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Run the MiniCDN origin.")
+    parser.add_argument("--port", type=int, default=PORT)
+    args = parser.parse_args()
+    print(f"origin on port {args.port}")
+    # one thread per request, so concurrent misses each wait 200 ms instead of queueing
+    ThreadingHTTPServer(("localhost", args.port), OriginHandler).serve_forever()

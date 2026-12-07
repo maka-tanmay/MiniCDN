@@ -24,8 +24,8 @@ class Delivery(NamedTuple):
     milliseconds: float
 
 
-def fetch(key):
-    ranked = rank_edges(key, EDGES)
+def fetch(key, edges=None):
+    ranked = rank_edges(key, EDGES if edges is None else edges)
     home = ranked[0]
     start = time.monotonic()
     for edge in ranked:

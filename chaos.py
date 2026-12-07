@@ -1,0 +1,246 @@
+"""Bounded local network experiments against independent MiniCDN processes."""
+
+import concurrent.futures
+import copy
+import json
+import math
+import random
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+from contextlib import ExitStack
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import client
+
+ROOT = Path(__file__).resolve().parent
+SCENARIOS = {"crash", "flaky", "partition"}
+COUNTERS = ("delivered", "errors", "failovers", "origin", "relay_b", "delayed", "dropped", "blocked")
+
+
+def read(url):
+    with urllib.request.urlopen(url, timeout=2) as response:
+        return response.read()
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def launch(stack, script, port, *options):
+    process = subprocess.Popen([sys.executable, "-uB", str(ROOT / script), *options],
+                               cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def close():
+        if process.poll() is None:
+            process.terminate()
+        try:
+            process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+    stack.callback(close)
+    for _ in range(60):
+        if process.poll() is not None:
+            break
+        try:
+            read(f"http://127.0.0.1:{port}/stats")
+            return process
+        except OSError:
+            time.sleep(.05)
+    raise RuntimeError(f"The lab could not start {script} on port {port}.")
+
+
+class Link:
+    """An owned loopback HTTP hop with reversible, request-scoped faults."""
+
+    def __init__(self, stack, target, stop):
+        self.target = target
+        self.stop = stop
+        self.mode = "healthy"
+        self.lock = threading.Lock()
+        self.random = random.Random(20261207)
+        self.counts = {"delayed": 0, "dropped": 0, "blocked": 0}
+        link = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                with link.lock:
+                    mode = link.mode
+                    choice = link.random.random() if mode == "flaky" else 1
+                    drop = mode == "blocked" or choice < .3
+                    delay = mode == "flaky" and .3 <= choice < .7
+                    if mode == "blocked":
+                        link.counts["blocked"] += 1
+                    elif drop:
+                        link.counts["dropped"] += 1
+                    elif delay:
+                        link.counts["delayed"] += 1
+                if drop:
+                    self.close_connection = True
+                    return
+                if delay and link.stop.wait(.3):
+                    self.close_connection = True
+                    return
+                try:
+                    with urllib.request.urlopen(link.target + self.path, timeout=1) as response:
+                        body = response.read()
+                        cache = response.headers.get("X-Cache")
+                    self.send_response(200)
+                    if cache:
+                        self.send_header("X-Cache", cache)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    self.close_connection = True
+
+            def log_message(self, *_):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        worker = threading.Thread(target=self.server.serve_forever, daemon=True)
+        worker.start()
+
+        def close():
+            self.server.shutdown()
+            self.server.server_close()
+            worker.join()
+
+        stack.callback(close)
+
+    def set_mode(self, mode):
+        with self.lock:
+            self.mode = mode
+
+    def snapshot(self):
+        with self.lock:
+            return dict(self.counts)
+
+
+class ChaosLab:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.worker = None
+        self.state = {"scenario": None, "phase": "idle", "error": "", "samples": [], "result": None}
+
+    def snapshot(self):
+        with self.lock:
+            return copy.deepcopy(self.state)
+
+    def start(self, scenario):
+        if not isinstance(scenario, str) or scenario not in SCENARIOS:
+            raise ValueError("Choose crash, flaky or partition.")
+        with self.lock:
+            if self.worker and self.worker.is_alive():
+                raise ValueError("A lab run is already active. Wait for its recovery.")
+            if self.stop.is_set():
+                raise ValueError("The lab is shutting down.")
+            self.state = {"scenario": scenario, "phase": "starting", "error": "", "samples": [], "result": None}
+            self.worker = threading.Thread(target=self.run, args=(scenario,), daemon=True)
+            self.worker.start()
+
+    def phase(self, phase):
+        with self.lock:
+            self.state["phase"] = phase
+
+    def run(self, scenario):
+        try:
+            with ExitStack() as stack:
+                origin_port = free_port()
+                origin = f"http://127.0.0.1:{origin_port}"
+                launch(stack, "origin.py", origin_port, "--port", str(origin_port))
+                upstream = Link(stack, origin, self.stop)
+                ports = []
+                while len(ports) < 3:
+                    port = free_port()
+                    if port not in ports and port != origin_port:
+                        ports.append(port)
+                nodes = []
+                for index, port in enumerate(ports):
+                    source = upstream.url if index == 1 else origin
+                    nodes.append(launch(stack, "edge.py", port, str(port), "--origin", source))
+                ingress = Link(stack, f"http://127.0.0.1:{ports[1]}", self.stop)
+                edges = [f"http://127.0.0.1:{port}" for port in ports]
+                edges[1] = ingress.url
+                b_keys = [f"lab{i}" for i in range(200)
+                          if client.rank_edges(f"lab{i}", edges)[0] == edges[1]][:8]
+                other_keys = [f"lab{i}" for i in range(200)
+                              if client.rank_edges(f"lab{i}", edges)[0] != edges[1]][:4]
+                warm_keys = b_keys[:4] + other_keys
+                for key in warm_keys:
+                    read(client.rank_edges(key, edges)[0] + "/obj/" + key)
+                self.measure("baseline", 3, warm_keys, edges, origin, ingress, upstream)
+                if self.stop.is_set():
+                    return
+                if scenario == "crash":
+                    nodes[1].terminate()
+                    nodes[1].wait(timeout=2)
+                elif scenario == "flaky":
+                    ingress.set_mode("flaky")
+                else:
+                    upstream.set_mode("blocked")
+                # Cold B keys make the one-link partition observable alongside warm hits.
+                keys = warm_keys + b_keys[4:] if scenario == "partition" else warm_keys
+                self.measure("fault", 4, keys, edges, origin, ingress, upstream)
+                if self.stop.is_set():
+                    return
+                ingress.set_mode("healthy")
+                upstream.set_mode("healthy")
+                if scenario == "crash":
+                    launch(stack, "edge.py", ports[1], str(ports[1]), "--origin", upstream.url)
+                self.measure("recovery", 4, keys, edges, origin, ingress, upstream)
+                if self.stop.is_set():
+                    return
+                with self.lock:
+                    samples = self.state["samples"]
+                    result = {phase: {name: sum(row[name] for row in samples if row["phase"] == phase)
+                                      for name in COUNTERS} for phase in ("baseline", "fault", "recovery")}
+                    steady = [row for row in samples if row["phase"] == "recovery"][-2:]
+                    result["stable"] = len(steady) == 2 and all(
+                        row["errors"] == 0 and row["origin"] == 0 and row["relay_b"] > 0 for row in steady)
+                    self.state["result"] = result
+            self.phase("complete")
+        except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+            with self.lock:
+                self.state.update(phase="error", error=str(error))
+
+    def measure(self, phase, seconds, keys, edges, origin, ingress, upstream):
+        self.phase(phase)
+        for second in range(seconds):
+            if self.stop.is_set():
+                return
+            started = time.monotonic()
+            previous = json.loads(read(origin + "/stats"))["requests"]
+            before = {**ingress.snapshot(), "blocked": upstream.snapshot()["blocked"]}
+            with concurrent.futures.ThreadPoolExecutor(max_workers=12) as workers:
+                futures = []
+                for index in range(12):
+                    if self.stop.wait(max(0, started + index / 12 - time.monotonic())):
+                        return
+                    futures.append(workers.submit(client.fetch, keys[(second * 12 + index) % len(keys)], edges))
+                results = [future.result() for future in futures]
+            self.stop.wait(max(0, started + 1 - time.monotonic()))
+            after = {**ingress.snapshot(), "blocked": upstream.snapshot()["blocked"]}
+            delivered = [result for result in results if result is not None]
+            times = sorted(result.milliseconds for result in delivered)
+            sample = {"phase": phase, "second": 0, "delivered": len(delivered),
+                      "errors": len(results) - len(delivered),
+                      "failovers": sum(result.edge != result.home for result in delivered),
+                      "origin": json.loads(read(origin + "/stats"))["requests"] - previous,
+                      "p95_ms": round(times[math.ceil(.95 * len(times)) - 1], 1) if times else 0,
+                      "relay_b": sum(result.edge == edges[1] for result in delivered),
+                      "elapsed_s": round(time.monotonic() - started, 3),
+                      **{name: after[name] - before[name] for name in ("delayed", "dropped", "blocked")}}
+            with self.lock:
+                sample["second"] = len(self.state["samples"]) + 1
+                self.state["samples"].append(sample)
