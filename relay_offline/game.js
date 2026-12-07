@@ -1,8 +1,10 @@
 import { animate } from "/vendor/anime.esm.min.js";
+import { loadCampaign } from "./shift.js";
 
 const byId = id => document.getElementById(id);
 const action = byId("action");
 const relaySwitch = byId("relay-switch");
+const burstSwitch = byId("burst-switch");
 const clips = byId("clips");
 const map = byId("map");
 const viewers = Array.from(map.querySelectorAll(".viewer"));
@@ -13,11 +15,13 @@ const colors = Object.fromEntries(["mint", "warning", "muted", "map-line", "plot
   name, getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim(),
 ]));
 const order = ["warm", "outage", "expiry"];
+const requested = new URLSearchParams(location.search).get("mission");
+let requestedMission = order.includes(requested) ? requested : null;
 const missions = {
   warm: {
     title: "Warm the Relays", speaker: "Nia", role: "Festival producer", objective: "Choose three clips to get closer to the crowd before opening night.",
     opening: "The gates are about to open",
-    briefing: "The gates open in a minute. We can stage three clips before the crowd arrives. Which ones will keep the archive free when everyone presses play?",
+    briefing: "You’re on festival dispatch. We can stage three clips before the crowd arrives. Choose what to load, then open the gates and watch the archive.",
     hint: "The festival replay is the most popular clip, followed by the stage camera. Prewarming spends origin requests now to move work out of the audience rush.",
     start: "Open the festival", legend: "Stage up to three clips", note: "Your run is compared with the same audience arriving at cold relays.",
   },
@@ -41,9 +45,7 @@ let selection = new Set();
 let commandPending = false;
 let actionVersion = 0;
 let diagnosedRun = null;
-let progress = {};
-try { progress = JSON.parse(localStorage.getItem("relay-city-progress-v1") || "{}"); } catch { progress = {}; }
-if (!progress || typeof progress !== "object" || Array.isArray(progress)) progress = {};
+const progress = loadCampaign();
 
 function setText(id, text) {
   const element = byId(id);
@@ -71,9 +73,9 @@ function scene() {
   if (state.phase === "complete") {
     if (state.errors) return ["A break in the replay", "Some deliveries failed. Try the mission again and watch where the traffic stops.", "Run recorded", "Retry mission", "retry"];
     if (state.mission === "warm") return ["The gates are open", "The crowd is watching. Compare the audience traffic with the cold run, then count what your preparation cost.", "Run recorded", "Continue to Relay Offline", "next"];
-    if (state.mission === "outage") return ["The city found another route", "The backups carried the replay. Your debrief shows the origin work needed to keep every viewer connected.", "Run recorded", "Continue to Replay Stampede", "next"];
+    if (state.mission === "outage") return ["The city found another route", "The backups carried the replay. There’s another rush coming: this time the relay stays online, but its replay copy expires.", "Run recorded", "Continue to Replay Stampede", "next"];
     if (diagnosedRun !== state.run) return ["One clip. Several misses.", "The burst reached the archive. Look at the request count, then explain why the same replay was fetched more than once.", "Investigate the burst", "Check your diagnosis", "diagnose"];
-    return ["The last encore", "You kept the city watching and found the replay stampede. Your dispatch record is ready.", "Campaign complete", "Review your dispatches", "review"];
+    return ["The storm reaches the archive", "You’ve staged clips, rerouted viewers and traced an expiry burst. Vale’s Storm Shift takes the archive and Relay B offline together. Which copies can still reach the crowd?", "Campaign complete", "Take the Storm Shift", "storm"];
   }
   if (state.phase === "ready") return state.mission === "expiry"
     ? ["The cached copy has expired", "Send the viewers together. Watch the origin before a fresh copy makes it back to the relay.", "Replay expired", "Send the replay burst", "burst"]
@@ -132,13 +134,16 @@ function renderAction() {
   const [, , , label, next] = scene();
   setText("action", label);
   action.disabled = commandPending || !next;
+  action.hidden = next === "crash" || next === "burst";
   action.classList.toggle("danger", next === "crash");
   relaySwitch.hidden = next !== "crash";
   relaySwitch.disabled = commandPending;
+  burstSwitch.hidden = next !== "burst";
+  burstSwitch.disabled = commandPending;
   const retry = byId("retry");
   retry.hidden = state.phase !== "complete" || next === "retry";
   retry.disabled = commandPending;
-  byId("review-button").hidden = !order.every(id => progress[id]);
+  byId("review-button").hidden = state.phase !== "complete";
   for (const button of document.querySelectorAll("#mission-nav button[data-mission]")) {
     const id = button.dataset.mission;
     button.disabled = commandPending || !isIdle() || !available(id);
@@ -212,17 +217,6 @@ function renderResult() {
     if (events.length) addResult(medals, "Archive log after burst release", events.map(event => `${event.ms} ms`).join(" · "));
   }
   byId("diagnosis-options").querySelectorAll("input").forEach(input => { input.disabled = diagnosedRun === state.run; });
-}
-function showReview() {
-  const summary = byId("review-results") || byId("review-summary");
-  summary.replaceChildren();
-  for (const id of order) {
-    const saved = progress[id];
-    if (!saved) continue;
-    addResult(summary, saved.title, `${saved.delivered} delivered · ${saved.origin} audience origin requests · ${saved.preparation} preparation requests`);
-  }
-  byId("campaign-review").hidden = false;
-  byId("campaign-review").focus();
 }
 function surface(canvas) {
   const { width, height } = canvas.getBoundingClientRect();
@@ -375,14 +369,14 @@ function render(next) {
   const sampleChanged = changedRun || latest?.second !== previous?.samples.at(-1)?.second;
   const peak = next.samples.length ? Math.max(...next.samples.map(sample => sample.origin)) : null;
   const focused = document.activeElement;
-  const hadControlFocus = focused === action || focused === relaySwitch || focused?.matches("#clips input");
+  const hadControlFocus = focused === action || focused === relaySwitch || focused === burstSwitch || focused?.matches("#clips input");
   if (changedRun) {
     selection = new Set(next.staged);
     diagnosedRun = null;
     setText("diagnosis-feedback", "");
     byId("diagnosis-feedback").hidden = true;
     byId("diagnosis-options").querySelectorAll("input").forEach(input => { input.checked = false; });
-    byId("campaign-review").hidden = true;
+    history.replaceState(null, "", `/?mission=${next.mission}`);
     byId("mission-hint").open = false;
     for (const packet of map.querySelectorAll(".packet")) packet.remove();
     for (const viewer of viewers) viewer.removeAttribute("data-result");
@@ -414,10 +408,19 @@ function render(next) {
   if (next.phase === "complete") setText("viewer-quote", next.errors ? "Kit · “Can we try that again?”" : "Jo · “The replay made it.”");
   if (phaseChanged || sampleChanged) { drawMap(); drawTraffic(); }
   if (phaseChanged && document.activeElement === byId("mission-controls") && !action.disabled) {
-    action.focus({ preventScroll: true });
+    focusPrimary();
   } else if (phaseChanged && hadControlFocus && (focused.hidden || focused.disabled || !focused.getClientRects().length)) {
     byId("mission-controls").focus({ preventScroll: true });
   }
+}
+function primaryControl() {
+  if (!relaySwitch.hidden) return relaySwitch;
+  if (!burstSwitch.hidden) return burstSwitch;
+  return action;
+}
+function focusPrimary() {
+  const control = primaryControl();
+  control.focus({ preventScroll: control === action });
 }
 async function request(path, options) {
   const response = await fetch(path, options);
@@ -427,9 +430,13 @@ async function request(path, options) {
 }
 async function command(name, data = {}) {
   if (commandPending) return;
+  if (name === "select") {
+    requestedMission = null;
+    byId("mission-link-status").hidden = true;
+  }
   const focused = document.activeElement;
   const keyboardControl = focused?.matches(":focus-visible") &&
-    (focused === action || focused === relaySwitch || focused === byId("retry") || focused?.matches("#mission-nav button"));
+    (focused === action || focused === relaySwitch || focused === burstSwitch || focused === byId("retry") || focused?.matches("#mission-nav button"));
   if (keyboardControl) byId("mission-controls").focus({ preventScroll: true });
   commandPending = true;
   actionVersion += 1;
@@ -447,7 +454,7 @@ async function command(name, data = {}) {
     renderAction();
     renderChoices();
     if (keyboardControl && document.activeElement === byId("mission-controls") && !action.disabled) {
-      action.focus({ preventScroll: true });
+      focusPrimary();
     }
   }
 }
@@ -477,28 +484,39 @@ action.addEventListener("click", () => {
   if (next === "next") {
     const mission = order[order.indexOf(state.mission) + 1];
     command("select", { mission });
-  } else if (next === "review") showReview();
+  } else if (next === "storm") location.assign("/chaos?drill=overlap");
   else if (next === "diagnose") diagnose();
   else if (next) command(next, next === "start" ? { keys: [...selection] } : {});
 });
 relaySwitch.addEventListener("click", () => command("crash"));
+burstSwitch.addEventListener("click", () => command("burst"));
 byId("retry").addEventListener("click", () => command("retry"));
 for (const button of document.querySelectorAll("#mission-nav button[data-mission]")) {
   button.addEventListener("click", () => {
     if (available(button.dataset.mission) && isIdle()) command("select", { mission: button.dataset.mission });
   });
 }
-byId("review-button").addEventListener("click", showReview);
-byId("close-review").addEventListener("click", () => {
-  byId("campaign-review").hidden = true;
-  action.focus({ preventScroll: true });
-});
 async function poll() {
   const version = actionVersion;
   try {
     if (!commandPending) {
       const result = await request("/api/state");
-      if (version === actionVersion && !commandPending) render(result);
+      if (version === actionVersion && !commandPending) {
+        render(result);
+        if (requestedMission) {
+          if (requestedMission === state.mission && !["complete", "error"].includes(state.phase)) {
+            requestedMission = null;
+            byId("mission-link-status").hidden = true;
+          }
+          else if (isIdle() && available(requestedMission)) await command("select", { mission: requestedMission });
+          else {
+            setText("mission-link-status", isIdle()
+              ? `Complete ${missions[order[order.indexOf(requestedMission) - 1]].title} to unlock ${missions[requestedMission].title}.`
+              : `Your current run is still live. ${missions[requestedMission].title} will open when it finishes and is unlocked.`);
+            byId("mission-link-status").hidden = false;
+          }
+        }
+      }
     }
   } catch {
     showError("Lost contact with the local mission server. Check the terminal for its address.");

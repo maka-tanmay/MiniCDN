@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a20">
+  <title>Dispatch log · Relay City</title>
+  <link rel="stylesheet" href="/shift.css">
+  <link rel="stylesheet" href="/dispatch.css">
+  <script type="module" src="/dispatch.js"></script>
+</head>
+<body>
+  <header class="shift-header">
+    <a class="shift-brand" href="/"><span aria-hidden="true"></span>Relay City</a>
+    <nav class="shift-nav" aria-label="Relay City sections">
+      <a href="/">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch" aria-current="page">Dispatch log</a>
+    </nav>
+  </header>
+  <main class="dispatch-log" id="dispatch-log">
+    <section class="dispatch-cover" aria-labelledby="log-title">
+      <h1 id="log-title">Dispatch log</h1>
+      <p id="dispatch-status" role="status">Reading your dispatches…</p>
+      <a class="next-dispatch" id="next-dispatch" href="/">Open campaign</a>
+    </section>
+    <div class="dispatch-ledger">
+      <section aria-labelledby="campaign-title">
+        <h2 id="campaign-title">Festival campaign</h2>
+        <ul class="dispatch-rows" id="mission-log"></ul>
+      </section>
+      <section aria-labelledby="storm-title">
+        <h2 id="storm-title">Storm Shift</h2>
+        <p id="storm-status">Run the overlapping outage with reserve copies off and on.</p>
+        <table class="dispatch-comparison">
+          <caption>Origin + relay outage</caption>
+          <thead><tr><th scope="col">Reserves</th><th scope="col">Warmed</th><th scope="col">Uncached</th><th scope="col">Prep cost</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Off</th><td id="compare-warm-off">—</td><td id="compare-cold-off">—</td><td id="compare-prep-off">—</td></tr>
+            <tr><th scope="row">On</th><td id="compare-warm-on">—</td><td id="compare-cold-on">—</td><td id="compare-prep-on">—</td></tr>
+          </tbody>
+        </table>
+        <ul class="dispatch-rows drill-rows" id="drill-log" aria-label="Additional drills"></ul>
+      </section>
+    </div>
+    <noscript><p>Enable JavaScript to see the dispatches saved in this browser.</p></noscript>
+  </main>
+</body>
+</html>

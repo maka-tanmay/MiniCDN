@@ -1,4 +1,4 @@
-'use strict';
+import {loadTrials, recordTrial} from './shift.js';
 const names = {crash: 'Crash & restart', flaky: 'Delay & loss', partition: 'Partition & heal', overlap: 'Origin + relay outage'};
 const phaseNames = {idle: 'Ready to dispatch', starting: 'Starting network', baseline: 'Measuring baseline', fault: 'Fault active', recovery: 'Measuring recovery', complete: 'Run complete', error: 'Run failed'};
 const faultMessages = {
@@ -7,6 +7,12 @@ const faultMessages = {
   flaky: 'Connections to Relay B are delayed or dropped. Viewers retry after a drop.',
   partition: 'Relay B can serve cached clips. Cold clips probe the blocked origin link and retry through another relay.',
 };
+const toolPrompts = {
+  crash: 'Watch where requests go when Relay B goes offline.',
+  flaky: 'Watch whether a slow or dropped connection changes the route.',
+  partition: 'Can Relay B serve a replay when it cannot reach the origin?',
+  overlap: 'Choose whether to stage reserve copies, then see which clips survive the outage.',
+};
 const phases = ['baseline', 'fault', 'recovery'];
 const byId = id => document.getElementById(id);
 let pending = false;
@@ -14,7 +20,44 @@ let active = false;
 let disconnected = true;
 let polling = false;
 let actionNumber = 0;
-const overlapRuns = new Map();
+let trials = loadTrials();
+let observed;
+const requestedDrill = new URLSearchParams(location.search).get('drill');
+let selected = Object.hasOwn(names, requestedDrill) ? requestedDrill : 'crash';
+let savedRun = null;
+function selectTool(scenario) {
+  selected = scenario;
+  document.querySelectorAll('[data-scenario]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scenario === selected)));
+  byId('world').dataset.selected = selected;
+  byId('reserve-choice').hidden = selected !== 'overlap';
+  setText('launch-drill', active ? phaseNames[observed.phase] : `Run ${names[selected]}`);
+  const preview = !active && (observed?.phase !== 'complete' || observed.scenario !== selected);
+  byId('world').toggleAttribute('data-preview', preview);
+  setText('map-sample', preview ? 'Planned fault' : 'Latest sample');
+  if (preview) {
+    setText('scenario', names[selected]);
+    setText('world-caption', toolPrompts[selected]);
+    setText('relay-state', '—');
+    setText('origin-state', '—');
+    setText('backup-state', '—');
+    byId('world').removeAttribute('data-rerouting');
+  }
+}
+function renderComparison() {
+  for (const [mode, key] of [['on', 'overlapOn'], ['off', 'overlapOff']]) {
+    const trial = trials[key];
+    if (!trial) continue;
+    for (const kind of ['warm', 'cold']) {
+      const served = trial.fault[`${kind}_delivered`];
+      setText(`${mode}-${kind}`, `${served} / ${served + trial.fault[`${kind}_errors`]}`);
+    }
+    setText(`${mode}-prep`, number(trial.reserve_origin || 0));
+  }
+  if (trials.overlapOn && trials.overlapOff) {
+    const added = trials.overlapOn.fault.warm_delivered - trials.overlapOff.fault.warm_delivered;
+    setText('comparison-note', `Reserve copies served ${added} additional warmed requests. Extra prep counts origin requests to stage the copies.`);
+  }
+}
 const total = (samples, key) => samples.reduce((sum, sample) => sum + (Number(sample[key]) || 0), 0);
 const number = value => Math.round(value).toLocaleString();
 function setText(id, text) {
@@ -26,15 +69,27 @@ function notice(message) {
   byId('notice').hidden = !message;
 }
 function render(state) {
+  observed = state;
   const {samples, phase, scenario} = state;
   active = !['idle', 'complete', 'error'].includes(state.phase);
+  if (active && names[scenario]) selected = scenario;
   setText('status', phaseNames[phase]);
   setText('scenario', names[scenario] || 'Awaiting dispatch');
   document.querySelectorAll('[data-scenario]').forEach(button => {
     button.disabled = pending || active;
-    button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
+    button.setAttribute('aria-pressed', String(button.dataset.scenario === selected));
   });
   byId('protect').disabled = pending || active;
+  byId('launch-drill').disabled = pending || active;
+  byId('dispatch-result').hidden = phase !== 'complete';
+  if (phase === 'complete' && state.result) {
+    const signature = JSON.stringify({scenario, protect: state.protect, result: state.result});
+    if (signature !== savedRun) {
+      trials = recordTrial(state);
+      savedRun = signature;
+    }
+  }
+  renderComparison();
   const overlap = scenario === 'overlap';
   byId('overlap-evidence').hidden = !overlap;
   if (overlap) {
@@ -45,21 +100,12 @@ function render(state) {
       setText(`${kind}-ratio`, attempted ? `${number(served)} / ${number(attempted)} (${Math.round(served / attempted * 100)}%)` : 'Awaiting fault samples');
     }
     setText('reserve-state', state.protect ? 'Reserve copies on' : 'Reserve copies off');
-    if (phase === 'complete') {
-      const {fault} = state.result;
-      const mode = state.protect ? 'on' : 'off';
-      overlapRuns.set(mode, fault);
-      for (const kind of ['warm', 'cold']) {
-        const served = fault[`${kind}_delivered`];
-        setText(`${mode}-${kind}`, `${served} / ${served + fault[`${kind}_errors`]}`);
-      }
-      setText(`${mode}-prep`, number(state.reserve_origin));
-      if (overlapRuns.size === 2) {
-        const addedDeliveries = overlapRuns.get('on').warm_delivered - overlapRuns.get('off').warm_delivered;
-        setText('comparison-note', `Reserve copies served ${addedDeliveries} additional warmed requests. Extra prep counts origin requests to stage the copies.`);
-      }
-    }
   }
+  const missingComparison = phase === 'complete' && overlap && !(trials.overlapOff?.stable && trials.overlapOn?.stable);
+  const compareOther = byId('compare-other');
+  compareOther.hidden = !missingComparison;
+  compareOther.dataset.stage = trials.overlapOff?.stable ? 'on' : 'off';
+  setText('compare-other', `Try reserves ${compareOther.dataset.stage}`);
   const latest = samples.at(-1);
   const current = latest && (latest.phase === phase || phase === 'complete') ? latest : null;
   const fault = phase === 'fault' ? scenario : '';
@@ -69,12 +115,12 @@ function render(state) {
   setText('origin-state', fault === 'overlap' ? 'Offline' : current ? `${current.origin} requests` : '—');
   setText('backup-state', current ? `${current.failovers} rerouted` : '—');
   const captions = {
-    idle: 'Select a fault to begin a measured run.',
+    idle: toolPrompts[selected],
     starting: 'Starting the origin and three real relays.',
     baseline: 'Measuring traffic while all relays and links are healthy.',
     fault: faultMessages[scenario],
     recovery: 'The fault is gone. Checking that Relay B serves traffic again and origin load settles.',
-    complete: 'Final sample shown. Choose another fault to compare.',
+    complete: 'Final sample shown. Change your setup and run again to compare.',
     error: 'This run ended before the recovery check completed.',
   };
   setText('world-caption', captions[phase]);
@@ -134,6 +180,7 @@ function render(state) {
   setText('outcome', outcome);
   byId('outcome').dataset.verdict = verdict;
   notice(state.error || '');
+  selectTool(selected);
 }
 async function request(options) {
   const response = await fetch('/api/chaos', {...options, signal: AbortSignal.timeout(6000)});
@@ -154,6 +201,7 @@ async function poll() {
     if (started !== actionNumber) return;
     disconnected = true;
     byId('status').textContent = 'Connection lost';
+    byId('launch-drill').disabled = true;
     notice('Unable to reach the local lab. Reconnecting automatically…');
     document.querySelectorAll('[data-scenario]').forEach(button => button.disabled = true);
   } finally {
@@ -161,24 +209,38 @@ async function poll() {
   }
 }
 for (const button of document.querySelectorAll('[data-scenario]')) {
-  button.addEventListener('click', async () => {
-    if (pending || active || disconnected) return;
-    actionNumber += 1;
-    pending = true;
-    document.querySelectorAll('[data-scenario]').forEach(control => control.disabled = true);
-    byId('protect').disabled = true;
-    notice('');
-    byId('status').textContent = 'Dispatching…';
-    try {
-      const state = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({scenario: button.dataset.scenario, ...(button.dataset.scenario === 'overlap' ? {protect: byId('protect').checked} : {})})});
-      pending = false;
-      render(state);
-    } catch (error) {
-      pending = false;
-      await poll();
-      notice(`${error.message}. Check the current run before trying again.`);
-    }
+  button.addEventListener('click', () => {
+    selected = button.dataset.scenario;
+    render(observed);
   });
 }
+byId('compare-other').addEventListener('click', event => {
+  selectTool('overlap');
+  byId('protect').checked = event.currentTarget.dataset.stage === 'on';
+  byId('launch-drill').focus();
+});
+byId('launch-drill').addEventListener('click', async () => {
+  if (pending || active || disconnected) return;
+  actionNumber += 1;
+  pending = true;
+  document.querySelectorAll('[data-scenario]').forEach(control => control.disabled = true);
+  byId('protect').disabled = true;
+  byId('launch-drill').disabled = true;
+  notice('');
+  byId('status').textContent = 'Dispatching…';
+  const payload = {scenario: selected};
+  if (selected === 'overlap') payload.protect = byId('protect').checked;
+  try {
+    const state = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+    pending = false;
+    render(state);
+  } catch (error) {
+    pending = false;
+    await poll();
+    notice(`${error.message}. Check the current run before trying again.`);
+  }
+});
+selectTool(selected);
+renderComparison();
 poll();
 setInterval(poll, 750);

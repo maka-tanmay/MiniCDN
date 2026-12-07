@@ -37,6 +37,8 @@ CANDIDATES = [key for key in client.KEYS if client.rank_edges(key, client.EDGES)
 ASSETS = {
     "/": "index.html", "/game.js": "game.js", "/game.css": "game.css",
     "/chaos": "chaos.html", "/chaos.js": "chaos.js", "/chaos.css": "chaos.css",
+    "/dispatch": "dispatch.html", "/dispatch.js": "dispatch.js", "/dispatch.css": "dispatch.css",
+    "/shift.js": "shift.js", "/shift.css": "shift.css",
     "/vale.webp": "vale.webp", "/viewers.webp": "viewers.webp",
     "/harbor.webp": "harbor.webp", "/crew.webp": "crew.webp",
     "/vendor/anime.esm.min.js": "vendor/anime.esm.min.js",
@@ -429,8 +431,9 @@ class GameHandler(BaseHTTPRequestHandler):
             return self.send_json(self.server.mission.snapshot())
         if self.path == "/api/chaos":
             return self.send_json(self.server.chaos.snapshot())
-        if self.path in ASSETS:
-            path = ROOT / "relay_offline" / ASSETS[self.path]
+        asset = ASSETS.get(self.path.partition("?")[0])
+        if asset:
+            path = ROOT / "relay_offline" / asset
             if path.is_file():
                 return self.send_body(path.read_bytes(), mimetypes.guess_type(path)[0] or "application/octet-stream")
         self.send_error(404)

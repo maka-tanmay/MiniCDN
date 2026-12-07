@@ -1,6 +1,29 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
-from relay_offline import Mission
+from relay_offline import GameHandler, Mission
+
+
+class GameRoutesTests(unittest.TestCase):
+    def test_links_to_missions_and_drills_serve_their_game_views(self):
+        for path, heading in (("/?mission=expiry", b"Campaign missions"),
+                              ("/chaos?drill=overlap", b"Storm Shift"),
+                              ("/dispatch", b"Festival campaign")):
+            with self.subTest(path=path):
+                handler = GameHandler.__new__(GameHandler)
+                handler.server = SimpleNamespace(game_host="127.0.0.1:8765")
+                handler.headers = {"Host": handler.server.game_host}
+                handler.path = path
+                handler.send_body = Mock()
+                handler.send_error = Mock()
+
+                handler.do_GET()
+
+                handler.send_error.assert_not_called()
+                content, kind = handler.send_body.call_args.args
+                self.assertEqual(kind, "text/html")
+                self.assertIn(heading, content)
 
 
 class MissionControlsTests(unittest.TestCase):

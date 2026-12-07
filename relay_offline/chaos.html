@@ -6,38 +6,43 @@
   <meta name="theme-color" content="#101a20">
   <title>Chaos lab · Relay City</title>
   <link rel="stylesheet" href="/chaos.css">
-  <script src="/chaos.js" defer></script>
+  <link rel="stylesheet" href="/shift.css">
+  <script type="module" src="/chaos.js"></script>
 </head>
 <body>
-  <header>
-    <a class="brand" href="/">◇ Relay City</a>
-    <a href="/">Back to campaign</a>
+  <header class="shift-header">
+    <a class="shift-brand" href="/"><span aria-hidden="true"></span>Relay City</a>
+    <nav class="shift-nav" aria-label="Relay City sections">
+      <a href="/">Campaign</a><a href="/chaos" aria-current="page">Chaos lab</a><a href="/dispatch">Dispatch log</a>
+    </nav>
   </header>
   <main>
     <div class="heading">
       <div>
-        <h1>Chaos lab</h1>
+        <h1>Storm Shift</h1>
         <p>Inject a fault and follow real requests through disruption and recovery.</p>
       </div>
       <span id="status" role="status">Connecting…</span>
     </div>
     <div class="layout">
       <section class="controls" aria-labelledby="controls-title">
-        <h2 id="controls-title">Put Relay B under pressure</h2>
+        <h2 id="controls-title">Choose your fault tool</h2>
         <div class="choices">
           <button type="button" data-scenario="crash" disabled><strong>Crash &amp; restart</strong><span>Stop Relay B’s process, then bring it back.</span></button>
           <button type="button" data-scenario="flaky" disabled><strong>Delay &amp; loss</strong><span>Slow or drop connections to Relay B.</span></button>
           <button type="button" data-scenario="partition" disabled><strong>Partition &amp; heal</strong><span>Cut Relay B’s link to the origin, then reconnect it.</span></button>
           <button type="button" data-scenario="overlap" disabled><strong>Origin + relay outage</strong><span>Take Relay B and the origin offline together.</span></button>
         </div>
-        <label class="reserve"><input type="checkbox" id="protect" aria-describedby="reserve-note" checked> Stage reserve copies</label>
-        <p id="reserve-note" class="reserve-note">For the overlapping outage only. Copies Relay B’s warmed clips to surviving relays.</p>
+        <div id="reserve-choice" hidden>
+          <label class="reserve"><input type="checkbox" id="protect" aria-describedby="reserve-note" checked> Stage reserve copies</label>
+          <p id="reserve-note" class="reserve-note">Copy Relay B’s warmed clips to surviving relays before the outage.</p>
+        </div>
         <p id="notice" role="alert" hidden></p>
         <noscript><p>Enable JavaScript to run the lab.</p></noscript>
       </section>
       <section class="network" aria-label="Measured network activity">
         <div class="world" id="world">
-          <div class="world-title"><strong id="scenario">Awaiting dispatch</strong><span>Latest sample</span></div>
+          <div class="world-title"><strong id="scenario">Awaiting dispatch</strong><span id="map-sample">Planned fault</span></div>
           <div class="nodes" aria-label="Request routes">
             <div class="node viewers">Viewers</div>
             <span class="link ingress" aria-hidden="true">→</span>
@@ -49,6 +54,7 @@
             <span class="link return" aria-hidden="true">↗</span>
           </div>
           <p id="world-caption">Select a fault to begin a measured run.</p>
+          <button type="button" id="launch-drill" class="launch-drill" disabled>Run selected fault</button>
         </div>
         <section id="overlap-evidence" class="overlap-panel" aria-labelledby="overlap-title" hidden>
           <div class="section-heading"><h2 id="overlap-title">Overlapping outage</h2><span id="reserve-state"></span></div>
@@ -66,6 +72,7 @@
             </tbody>
           </table>
           <p id="comparison-note">Run with reserve copies on and off to compare the same request mix. Extra prep counts origin requests to stage the copies.</p>
+          <button type="button" class="comparison-action" id="compare-other" hidden></button>
         </section>
         <ol class="phases" aria-label="Run phases">
           <li data-phase="baseline">Baseline</li>
@@ -93,6 +100,7 @@
           <tbody id="evidence"></tbody>
         </table>
       </div>
+      <a id="dispatch-result" href="/dispatch" hidden>Review this shift in the Dispatch log →</a>
       <p class="note">In both final samples, the origin must be online and idle, Relay B must serve requests, and delivery errors must be zero.</p>
     </section>
   </main>

@@ -6,25 +6,26 @@
   <meta name="theme-color" content="#101a20">
   <title>Relay City · MiniCDN</title>
   <link rel="stylesheet" href="/game.css">
+  <link rel="stylesheet" href="/shift.css">
   <script type="module" src="/game.js"></script>
 </head>
 <body data-mission="warm">
   <a class="skip-link" href="#mission-controls">Skip to mission controls</a>
-  <header class="top wrap">
-    <a class="brand" href="/" aria-label="Relay City home"><span class="brand-mark" aria-hidden="true"></span>Relay City</a>
-    <nav aria-label="Campaign missions">
+  <header class="shift-header">
+    <a class="shift-brand" href="/"><span aria-hidden="true"></span>Relay City</a>
+    <nav class="shift-nav" aria-label="Relay City sections">
+      <a href="/" aria-current="page">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch">Dispatch log</a>
+    </nav>
+  </header>
+  <nav class="campaign-nav wrap" aria-label="Campaign missions">
       <ol class="chapters" id="mission-nav">
         <li><button type="button" data-mission="warm" aria-current="step"><span class="chapter-number" aria-hidden="true">01</span><span>Warm the Relays<span class="mission-status">Ready</span></span></button></li>
         <li><button type="button" data-mission="outage" disabled><span class="chapter-number" aria-hidden="true">02</span><span>Relay Offline<span class="mission-status">Locked</span></span></button></li>
         <li><button type="button" data-mission="expiry" disabled><span class="chapter-number" aria-hidden="true">03</span><span>Replay Stampede<span class="mission-status">Locked</span></span></button></li>
       </ol>
-    </nav>
-    <div class="top-actions">
-      <a class="quiet chaos-link" href="/chaos">Chaos lab</a>
-      <button id="review-button" class="quiet" type="button" aria-label="Campaign review" hidden>Review</button>
-    </div>
-  </header>
+  </nav>
   <main class="wrap">
+    <p id="mission-link-status" class="mission-link-status" role="status" hidden></p>
     <div class="mission-heading">
       <div>
         <h1 id="mission-title">Warm the Relays</h1>
@@ -69,6 +70,7 @@
           <div class="command-buttons">
             <button id="action" class="play" type="button" disabled>Connecting to the relays</button>
             <button id="retry" class="quiet" type="button" hidden>Retry mission</button>
+            <a id="review-button" class="quiet dispatch-link" href="/dispatch" hidden>View dispatch log</a>
           </div>
           <details class="hint" id="mission-hint">
             <summary>Mission hint</summary>
@@ -90,6 +92,7 @@
                 <div class="viewer" data-viewer="3"><div class="sprite" aria-hidden="true"></div><span>Kit</span></div>
               </div>
               <strong class="map-label">Festival crowd</strong>
+              <button id="burst-switch" class="burst-switch" type="button" aria-label="Send the replay burst from the crowd" hidden>Send replay burst</button>
             </div>
             <div class="node" data-port="8001"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Relay A</strong><small>8001</small></div></div>
             <div class="node" data-port="8002"><span class="node-icon" aria-hidden="true"></span><div class="node-label"><strong>Relay B</strong><small>8002</small></div><button class="relay-switch" id="relay-switch" type="button" aria-label="Take Relay B offline from the map" hidden>Take offline</button></div>
@@ -110,10 +113,6 @@
         </section>
       </div>
     </div>
-    <section class="campaign-review" id="campaign-review" tabindex="-1" aria-labelledby="review-title" hidden>
-      <div class="review-heading"><h2 id="review-title">Campaign review</h2><button class="quiet" id="close-review" type="button">Back to missions</button></div>
-      <ul id="review-results"></ul>
-    </section>
   </main>
 </body>
 </html>
