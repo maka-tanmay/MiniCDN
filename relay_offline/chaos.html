@@ -28,7 +28,10 @@
           <button type="button" data-scenario="crash" disabled><strong>Crash &amp; restart</strong><span>Stop Relay B’s process, then bring it back.</span></button>
           <button type="button" data-scenario="flaky" disabled><strong>Delay &amp; loss</strong><span>Slow or drop connections to Relay B.</span></button>
           <button type="button" data-scenario="partition" disabled><strong>Partition &amp; heal</strong><span>Cut Relay B’s link to the origin, then reconnect it.</span></button>
+          <button type="button" data-scenario="overlap" disabled><strong>Origin + relay outage</strong><span>Take Relay B and the origin offline together.</span></button>
         </div>
+        <label class="reserve"><input type="checkbox" id="protect" aria-describedby="reserve-note" checked> Stage reserve copies</label>
+        <p id="reserve-note" class="reserve-note">For the overlapping outage only. Copies Relay B’s warmed clips to surviving relays.</p>
         <p id="notice" role="alert" hidden></p>
         <noscript><p>Enable JavaScript to run the lab.</p></noscript>
       </section>
@@ -47,6 +50,23 @@
           </div>
           <p id="world-caption">Select a fault to begin a measured run.</p>
         </div>
+        <section id="overlap-evidence" class="overlap-panel" aria-labelledby="overlap-title" hidden>
+          <div class="section-heading"><h2 id="overlap-title">Overlapping outage</h2><span id="reserve-state"></span></div>
+          <dl class="overlap-ratios">
+            <div><dt>Warmed requests served</dt><dd id="warm-ratio">—</dd></div>
+            <div><dt>Uncached requests served</dt><dd id="cold-ratio">—</dd></div>
+          </dl>
+          <p>Counts cover the outage. Every reported delivery matched the requested clip.</p>
+          <table class="comparison">
+            <caption>Compare both runs</caption>
+            <thead><tr><th scope="col">Reserve copies</th><th scope="col">Warmed</th><th scope="col">Uncached</th><th scope="col">Extra prep</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Off</th><td id="off-warm">—</td><td id="off-cold">—</td><td id="off-prep">—</td></tr>
+              <tr><th scope="row">On</th><td id="on-warm">—</td><td id="on-cold">—</td><td id="on-prep">—</td></tr>
+            </tbody>
+          </table>
+          <p id="comparison-note">Run with reserve copies on and off to compare the same request mix. Extra prep counts origin requests to stage the copies.</p>
+        </section>
         <ol class="phases" aria-label="Run phases">
           <li data-phase="baseline">Baseline</li>
           <li data-phase="fault">Fault active</li>
@@ -57,7 +77,7 @@
           <div><dt>Errors</dt><dd id="errors">—</dd></div>
           <div><dt>Failovers</dt><dd id="failovers">—</dd></div>
           <div><dt>Origin requests</dt><dd id="origin">—</dd></div>
-          <div><dt>Latest p95</dt><dd id="p95">—</dd></div>
+          <div><dt>Latest delivery p95</dt><dd id="p95">—</dd></div>
         </dl>
         <div class="chart-wrap">
           <div class="section-heading"><h2>Origin traffic</h2><span>Requests per sample</span></div>
@@ -73,7 +93,7 @@
           <tbody id="evidence"></tbody>
         </table>
       </div>
-      <p class="note">Recovery passes when Relay B serves requests with zero delivery errors and zero origin requests in each of the final two samples.</p>
+      <p class="note">In both final samples, the origin must be online and idle, Relay B must serve requests, and delivery errors must be zero.</p>
     </section>
   </main>
 </body>

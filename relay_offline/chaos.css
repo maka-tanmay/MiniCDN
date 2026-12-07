@@ -113,9 +113,25 @@ th { color: var(--muted); font-weight: 500; }
 #outcome[data-verdict=pass] { color: var(--mint); }
 #outcome[data-verdict=fail] { color: var(--amber); }
 
+.reserve { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; margin-top: 16px; }
+.reserve input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--mint); }
+.reserve-note { font-size: 12px; margin-top: 5px; }
+.overlap-panel { padding: 14px 18px; margin-top: 12px; border: 1px solid #6f8e83; border-radius: 8px; background: #1a302f; }
+.overlap-panel p { font-size: 12px; margin-top: 8px; }
+.overlap-ratios { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+.overlap-ratios dt { font-size: 12px; color: var(--muted); }
+.overlap-ratios dd { font-size: 22px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.comparison { margin-top: 14px; }
+.comparison caption { text-align: left; font-weight: 750; }
+.comparison :is(th, td) { padding: 6px 5px; }
+.world[data-fault="overlap"] :is(.relay, .origin) { border-color: var(--amber); color: var(--amber); }
+.world[data-fault="overlap"] :is(.relay, .origin) span { color: var(--amber); }
+.world[data-fault="overlap"] .backups { border-color: var(--mint); background: #254437; }
+.world[data-fault="overlap"] :is(.ingress, .uplink, .return) { color: #a9896b; opacity: .48; }
+
 @media (max-width: 800px) {
   .layout { grid-template-columns: 1fr; gap: 14px; }
-  .choices { grid-template-columns: repeat(3, 1fr); }
+  .choices { grid-template-columns: repeat(2, 1fr); }
   .heading { align-items: start; }
   .metrics dd { font-size: 21px; }
 }
@@ -127,7 +143,7 @@ th { color: var(--muted); font-weight: 500; }
   .choices { grid-template-columns: 1fr; gap: 6px; margin-top: 10px; }
   .choices button { padding: 7px 10px; }
   .choices button span { margin-top: 1px; }
-  .world, .controls, .chart-wrap, .evidence { padding: 12px; }
+  .world, .controls, .chart-wrap, .evidence, .overlap-panel { padding: 12px; }
   .world { min-height: 0; }
   .nodes { grid-template-columns: auto auto minmax(77px, 1fr) auto auto; gap: 5px; }
   .node { padding: 6px; font-size: 12px; }
@@ -135,4 +151,6 @@ th { color: var(--muted); font-weight: 500; }
   .metrics { grid-template-columns: repeat(3, 1fr); }
   .section-heading { align-items: start; flex-wrap: wrap; gap: 4px; }
   .world-title { font-size: 12px; }
+  .overlap-ratios dd { font-size: 17px; }
+  .comparison { font-size: 11px; }
 }

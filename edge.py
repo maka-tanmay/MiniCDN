@@ -6,11 +6,13 @@ import math
 import threading
 import urllib.request
 from collections import OrderedDict
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from time import monotonic
 
 ORIGIN = "http://localhost:8000"
 CAPACITY = 50  # max objects this edge keeps
+ORIGIN_TIMEOUT = 0.8  # Leave time for the edge to reply before the client times out.
 
 cache = OrderedDict()  # key -> (content, expiry time), least recently used first
 hits = 0
@@ -41,8 +43,12 @@ class EdgeHandler(BaseHTTPRequestHandler):
             if not hit:
                 # fetch outside the lock so one slow miss doesn't block every other request;
                 # two misses on the same key at once both go to the origin
-                with urllib.request.urlopen(ORIGIN + "/obj/" + key) as response:
-                    content = response.read()
+                try:
+                    with urllib.request.urlopen(ORIGIN + "/obj/" + key, timeout=ORIGIN_TIMEOUT) as response:
+                        content = response.read()
+                except (OSError, HTTPException):
+                    self.send_error(503, "Origin unavailable")
+                    return
                 with lock:
                     now = monotonic()
                     misses += 1

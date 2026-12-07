@@ -1,7 +1,8 @@
 'use strict';
-const names = {crash: 'Crash & restart', flaky: 'Delay & loss', partition: 'Partition & heal'};
+const names = {crash: 'Crash & restart', flaky: 'Delay & loss', partition: 'Partition & heal', overlap: 'Origin + relay outage'};
 const phaseNames = {idle: 'Ready to dispatch', starting: 'Starting network', baseline: 'Measuring baseline', fault: 'Fault active', recovery: 'Measuring recovery', complete: 'Run complete', error: 'Run failed'};
 const faultMessages = {
+  overlap: 'Relay B and the origin are offline. Relays A and C can serve only clips they already hold.',
   crash: 'Relay B’s process is down. Viewers retry through Relays A and C.',
   flaky: 'Connections to Relay B are delayed or dropped. Viewers retry after a drop.',
   partition: 'Relay B can serve cached clips. Cold clips probe the blocked origin link and retry through another relay.',
@@ -13,6 +14,7 @@ let active = false;
 let disconnected = true;
 let polling = false;
 let actionNumber = 0;
+const overlapRuns = new Map();
 const total = (samples, key) => samples.reduce((sum, sample) => sum + (Number(sample[key]) || 0), 0);
 const number = value => Math.round(value).toLocaleString();
 function setText(id, text) {
@@ -32,13 +34,39 @@ function render(state) {
     button.disabled = pending || active;
     button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
   });
+  byId('protect').disabled = pending || active;
+  const overlap = scenario === 'overlap';
+  byId('overlap-evidence').hidden = !overlap;
+  if (overlap) {
+    const group = samples.filter(sample => sample.phase === 'fault');
+    for (const kind of ['warm', 'cold']) {
+      const served = total(group, `${kind}_delivered`);
+      const attempted = served + total(group, `${kind}_errors`);
+      setText(`${kind}-ratio`, attempted ? `${number(served)} / ${number(attempted)} (${Math.round(served / attempted * 100)}%)` : 'Awaiting fault samples');
+    }
+    setText('reserve-state', state.protect ? 'Reserve copies on' : 'Reserve copies off');
+    if (phase === 'complete') {
+      const {fault} = state.result;
+      const mode = state.protect ? 'on' : 'off';
+      overlapRuns.set(mode, fault);
+      for (const kind of ['warm', 'cold']) {
+        const served = fault[`${kind}_delivered`];
+        setText(`${mode}-${kind}`, `${served} / ${served + fault[`${kind}_errors`]}`);
+      }
+      setText(`${mode}-prep`, number(state.reserve_origin));
+      if (overlapRuns.size === 2) {
+        const addedDeliveries = overlapRuns.get('on').warm_delivered - overlapRuns.get('off').warm_delivered;
+        setText('comparison-note', `Reserve copies served ${addedDeliveries} additional warmed requests. Extra prep counts origin requests to stage the copies.`);
+      }
+    }
+  }
   const latest = samples.at(-1);
   const current = latest && (latest.phase === phase || phase === 'complete') ? latest : null;
   const fault = phase === 'fault' ? scenario : '';
   byId('world').dataset.fault = fault;
   byId('world').toggleAttribute('data-rerouting', Boolean(current?.failovers));
-  setText('relay-state', fault === 'crash' ? 'Offline' : current ? `${current.relay_b} delivered` : '—');
-  setText('origin-state', current ? `${current.origin} requests` : '—');
+  setText('relay-state', ['crash', 'overlap'].includes(fault) ? 'Offline' : current ? `${current.relay_b} delivered` : '—');
+  setText('origin-state', fault === 'overlap' ? 'Offline' : current ? `${current.origin} requests` : '—');
   setText('backup-state', current ? `${current.failovers} rerouted` : '—');
   const captions = {
     idle: 'Select a fault to begin a measured run.',
@@ -67,7 +95,7 @@ function render(state) {
     bar.className = 'bar';
     bar.dataset.phase = sample.phase;
     bar.style.setProperty('--height', `${Math.max(2, sample.origin / Math.max(1, maximum) * 100)}%`);
-    bar.title = `${sample.phase}, second ${sample.second}: ${sample.origin} origin requests`;
+    bar.title = sample.origin_online === false ? `${sample.phase}, sample ${sample.second}: origin offline` : `${sample.phase}, sample ${sample.second}: ${sample.origin} origin requests`;
     chart.append(bar);
   }
   chart.setAttribute('aria-label', samples.length ? `${samples.length} measured samples. Peak ${maximum} origin requests per sample. Phase totals are in the table below.` : 'No samples yet');
@@ -84,6 +112,7 @@ function render(state) {
       const count = total(group, key);
       return count ? [`${number(count)} ${key}`] : [];
     });
+    if (scenario === 'overlap' && stage === 'fault' && group.length) faults.push('Origin + Relay B stopped');
     if (scenario === 'crash' && stage === 'fault' && group.length) faults.push('Process stopped');
     const values = ['delivered', 'errors', 'failovers', 'relay_b', 'origin'].map(key => group.length ? number(total(group, key)) : '—');
     values.push(group.length ? `${number(Math.max(...group.map(sample => sample.p95_ms)))} ms` : '—', faults.join(' · ') || '—');
@@ -137,10 +166,11 @@ for (const button of document.querySelectorAll('[data-scenario]')) {
     actionNumber += 1;
     pending = true;
     document.querySelectorAll('[data-scenario]').forEach(control => control.disabled = true);
+    byId('protect').disabled = true;
     notice('');
     byId('status').textContent = 'Dispatching…';
     try {
-      const state = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({scenario: button.dataset.scenario})});
+      const state = await request({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({scenario: button.dataset.scenario, ...(button.dataset.scenario === 'overlap' ? {protect: byId('protect').checked} : {})})});
       pending = false;
       render(state);
     } catch (error) {

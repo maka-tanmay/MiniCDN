@@ -18,8 +18,9 @@ from pathlib import Path
 import client
 
 ROOT = Path(__file__).resolve().parent
-SCENARIOS = {"crash", "flaky", "partition"}
-COUNTERS = ("delivered", "errors", "failovers", "origin", "relay_b", "delayed", "dropped", "blocked")
+SCENARIOS = {"crash", "flaky", "partition", "overlap"}
+COUNTERS = ("delivered", "errors", "failovers", "origin", "relay_b", "delayed", "dropped", "blocked",
+            "warm_delivered", "warm_errors", "cold_delivered", "cold_errors")
 
 
 def read(url):
@@ -131,34 +132,38 @@ class ChaosLab:
         self.lock = threading.Lock()
         self.stop = threading.Event()
         self.worker = None
-        self.state = {"scenario": None, "phase": "idle", "error": "", "samples": [], "result": None}
+        self.state = {"scenario": None, "phase": "idle", "error": "", "samples": [], "result": None,
+                      "protect": True, "reserve_origin": 0}
 
     def snapshot(self):
         with self.lock:
             return copy.deepcopy(self.state)
 
-    def start(self, scenario):
+    def start(self, scenario, protect=True):
         if not isinstance(scenario, str) or scenario not in SCENARIOS:
-            raise ValueError("Choose crash, flaky or partition.")
+            raise ValueError("Choose crash, flaky, partition or overlap.")
+        if not isinstance(protect, bool):
+            raise ValueError("Backup protection must be true or false.")
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("A lab run is already active. Wait for its recovery.")
             if self.stop.is_set():
                 raise ValueError("The lab is shutting down.")
-            self.state = {"scenario": scenario, "phase": "starting", "error": "", "samples": [], "result": None}
-            self.worker = threading.Thread(target=self.run, args=(scenario,), daemon=True)
+            self.state = {"scenario": scenario, "phase": "starting", "error": "", "samples": [], "result": None,
+                          "protect": protect, "reserve_origin": 0}
+            self.worker = threading.Thread(target=self.run, args=(scenario, protect), daemon=True)
             self.worker.start()
 
     def phase(self, phase):
         with self.lock:
             self.state["phase"] = phase
 
-    def run(self, scenario):
+    def run(self, scenario, protect):
         try:
             with ExitStack() as stack:
                 origin_port = free_port()
                 origin = f"http://127.0.0.1:{origin_port}"
-                launch(stack, "origin.py", origin_port, "--port", str(origin_port))
+                origin_process = launch(stack, "origin.py", origin_port, "--port", str(origin_port))
                 upstream = Link(stack, origin, self.stop)
                 ports = []
                 while len(ports) < 3:
@@ -179,26 +184,41 @@ class ChaosLab:
                 warm_keys = b_keys[:4] + other_keys
                 for key in warm_keys:
                     read(client.rank_edges(key, edges)[0] + "/obj/" + key)
-                self.measure("baseline", 3, warm_keys, edges, origin, ingress, upstream)
+                if scenario == "overlap" and protect:
+                    before_reserve = json.loads(read(origin + "/stats"))["requests"]
+                    for key in b_keys[:4]:
+                        read(client.rank_edges(key, edges)[1] + "/obj/" + key)
+                    reserve_origin = json.loads(read(origin + "/stats"))["requests"] - before_reserve
+                    with self.lock:
+                        self.state["reserve_origin"] = reserve_origin
+                self.measure("baseline", 3, warm_keys, edges, origin, ingress, upstream,
+                             origin_process, warm_keys)
                 if self.stop.is_set():
                     return
-                if scenario == "crash":
+                if scenario in {"crash", "overlap"}:
                     nodes[1].terminate()
                     nodes[1].wait(timeout=2)
+                    if scenario == "overlap":
+                        origin_process.terminate()
+                        origin_process.wait(timeout=2)
                 elif scenario == "flaky":
                     ingress.set_mode("flaky")
                 else:
                     upstream.set_mode("blocked")
                 # Cold B keys make the one-link partition observable alongside warm hits.
-                keys = warm_keys + b_keys[4:] if scenario == "partition" else warm_keys
-                self.measure("fault", 4, keys, edges, origin, ingress, upstream)
+                keys = warm_keys + b_keys[4:] if scenario in {"partition", "overlap"} else warm_keys
+                self.measure("fault", 4, keys, edges, origin, ingress, upstream,
+                             origin_process, warm_keys)
                 if self.stop.is_set():
                     return
                 ingress.set_mode("healthy")
                 upstream.set_mode("healthy")
-                if scenario == "crash":
+                if scenario == "overlap":
+                    origin_process = launch(stack, "origin.py", origin_port, "--port", str(origin_port))
+                if scenario in {"crash", "overlap"}:
                     launch(stack, "edge.py", ports[1], str(ports[1]), "--origin", upstream.url)
-                self.measure("recovery", 4, keys, edges, origin, ingress, upstream)
+                self.measure("recovery", 4, keys, edges, origin, ingress, upstream,
+                             origin_process, warm_keys)
                 if self.stop.is_set():
                     return
                 with self.lock:
@@ -207,27 +227,32 @@ class ChaosLab:
                                       for name in COUNTERS} for phase in ("baseline", "fault", "recovery")}
                     steady = [row for row in samples if row["phase"] == "recovery"][-2:]
                     result["stable"] = len(steady) == 2 and all(
-                        row["errors"] == 0 and row["origin"] == 0 and row["relay_b"] > 0 for row in steady)
+                        row["origin_online"] and row["errors"] == 0 and row["origin"] == 0
+                        and row["relay_b"] > 0 for row in steady)
                     self.state["result"] = result
             self.phase("complete")
         except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
             with self.lock:
                 self.state.update(phase="error", error=str(error))
 
-    def measure(self, phase, seconds, keys, edges, origin, ingress, upstream):
+    def measure(self, phase, seconds, keys, edges, origin, ingress, upstream, origin_process, warm_keys):
         self.phase(phase)
         for second in range(seconds):
             if self.stop.is_set():
                 return
             started = time.monotonic()
-            previous = json.loads(read(origin + "/stats"))["requests"]
+            origin_online = origin_process.poll() is None
+            previous = json.loads(read(origin + "/stats"))["requests"] if origin_online else 0
             before = {**ingress.snapshot(), "blocked": upstream.snapshot()["blocked"]}
             with concurrent.futures.ThreadPoolExecutor(max_workers=12) as workers:
                 futures = []
+                requested_keys = []
                 for index in range(12):
                     if self.stop.wait(max(0, started + index / 12 - time.monotonic())):
                         return
-                    futures.append(workers.submit(client.fetch, keys[(second * 12 + index) % len(keys)], edges))
+                    key = keys[(second * 12 + index) % len(keys)]
+                    requested_keys.append(key)
+                    futures.append(workers.submit(client.fetch, key, edges, verify=True))
                 results = [future.result() for future in futures]
             self.stop.wait(max(0, started + 1 - time.monotonic()))
             after = {**ingress.snapshot(), "blocked": upstream.snapshot()["blocked"]}
@@ -236,11 +261,17 @@ class ChaosLab:
             sample = {"phase": phase, "second": 0, "delivered": len(delivered),
                       "errors": len(results) - len(delivered),
                       "failovers": sum(result.edge != result.home for result in delivered),
-                      "origin": json.loads(read(origin + "/stats"))["requests"] - previous,
+                      "origin": json.loads(read(origin + "/stats"))["requests"] - previous if origin_online else 0,
+                      "origin_online": origin_online,
                       "p95_ms": round(times[math.ceil(.95 * len(times)) - 1], 1) if times else 0,
                       "relay_b": sum(result.edge == edges[1] for result in delivered),
                       "elapsed_s": round(time.monotonic() - started, 3),
                       **{name: after[name] - before[name] for name in ("delayed", "dropped", "blocked")}}
+            for label, is_warm in (("warm", True), ("cold", False)):
+                classified = [result for key, result in zip(requested_keys, results)
+                              if (key in warm_keys) == is_warm]
+                sample[label + "_delivered"] = sum(result is not None for result in classified)
+                sample[label + "_errors"] = sum(result is None for result in classified)
             with self.lock:
                 sample["second"] = len(self.state["samples"]) + 1
                 self.state["samples"].append(sample)

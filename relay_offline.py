@@ -451,7 +451,7 @@ class GameHandler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError("Invalid action payload.")
             if action == "chaos":
-                self.server.chaos.start(data.get("scenario"))
+                self.server.chaos.start(data.get("scenario"), data.get("protect", True))
                 return self.send_json(self.server.chaos.snapshot())
             self.server.mission.action(action, data)
         except ValueError as error:

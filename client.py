@@ -4,6 +4,7 @@ import hashlib
 import random
 import time
 import urllib.request
+from http.client import IncompleteRead
 from typing import NamedTuple
 
 EDGES = ["http://localhost:8001", "http://localhost:8002", "http://localhost:8003"]
@@ -24,17 +25,20 @@ class Delivery(NamedTuple):
     milliseconds: float
 
 
-def fetch(key, edges=None):
+def fetch(key, edges=None, *, verify=False):
     ranked = rank_edges(key, EDGES if edges is None else edges)
     home = ranked[0]
     start = time.monotonic()
+    expected = f"content of {key}".encode() if verify else None
     for edge in ranked:
         try:
             with urllib.request.urlopen(edge + "/obj/" + key, timeout=1) as resp:
-                resp.read()
+                content = resp.read()
+                if expected is not None and content != expected:
+                    continue
                 ms = (time.monotonic() - start) * 1000
                 return Delivery(home, edge, resp.headers['X-Cache'], ms)
-        except OSError:  # Down or timed out: try this key's next-ranked edge.
+        except (OSError, IncompleteRead):  # Try the next edge after a failed response.
             continue
 
 

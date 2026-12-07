@@ -33,6 +33,15 @@ class ChaosBoundaryTests(unittest.TestCase):
             self.assertEqual(lab.snapshot(), before)
             self.assertIsNone(lab.worker)
 
+    def test_invalid_protection_flags_do_not_start_a_worker(self):
+        lab = ChaosLab()
+        before = lab.snapshot()
+        for protect in (None, 0, 1, "true", [], {}):
+            with self.subTest(protect=protect), self.assertRaises(ValueError):
+                lab.start("overlap", protect=protect)
+            self.assertEqual(lab.snapshot(), before)
+            self.assertIsNone(lab.worker)
+
     def test_cross_origin_action_is_rejected_before_it_can_start_processes(self):
         handler = GameHandler.__new__(GameHandler)
         handler.path = "/api/chaos"
@@ -104,12 +113,13 @@ class ChaosIntegrationTests(unittest.TestCase):
             return json.load(response)
 
     def test_real_faults_and_recovery(self):
-        self.assertEqual(self.request()["phase"], "idle")
+        before = self.request()
+        self.assertIn(before["phase"], {"idle", "complete"})
         with self.assertRaises(urllib.error.HTTPError) as rejected:
             self.request({"scenario": "unknown"})
         self.assertEqual(rejected.exception.code, 400)
         rejected.exception.close()
-        self.assertEqual(self.request()["phase"], "idle")
+        self.assertEqual(self.request(), before)
 
         for scenario in ("crash", "flaky", "partition"):
             with self.subTest(scenario=scenario):
@@ -127,6 +137,70 @@ class ChaosIntegrationTests(unittest.TestCase):
                 self.assertEqual(state["phase"], "complete", state)
                 self.assertEqual(state["scenario"], scenario)
                 self.assert_scenario_evidence(scenario, state)
+
+    def test_real_overlap_compares_reserved_copies_under_the_same_fault_load(self):
+        with self.assertRaises(urllib.error.HTTPError) as rejected:
+            self.request({"scenario": "overlap", "protect": "true"})
+        self.assertEqual(rejected.exception.code, 400)
+        rejected.exception.close()
+
+        runs = {}
+        for protect in (False, True):
+            with self.subTest(protect=protect):
+                state = self.request({"scenario": "overlap", "protect": protect})
+                deadline = time.monotonic() + 90
+                while state["phase"] not in {"complete", "error"} and time.monotonic() < deadline:
+                    time.sleep(0.1)
+                    state = self.request()
+                self.assertEqual(state["phase"], "complete", state)
+                self.assertEqual(state["scenario"], "overlap")
+                self.assertIs(state["protect"], protect)
+                self.assertEqual(state["reserve_origin"], 4 if protect else 0)
+                self.assert_overlap_evidence(state)
+                runs[protect] = state["result"]
+
+        self.assertEqual(set(runs), {False, True})
+        control, protected = runs[False], runs[True]
+        for phase in ("baseline", "fault", "recovery"):
+            for kind in ("warm", "cold"):
+                control_offered = control[phase][kind + "_delivered"] + control[phase][kind + "_errors"]
+                protected_offered = protected[phase][kind + "_delivered"] + protected[phase][kind + "_errors"]
+                self.assertEqual(control_offered, protected_offered, (phase, kind))
+        self.assertEqual(control["fault"]["warm_delivered"], 16)
+        self.assertEqual(protected["fault"]["warm_delivered"], 32)
+        self.assertEqual(protected["fault"]["warm_errors"], 0)
+        self.assertGreater(protected["fault"]["failovers"], 0)
+        self.assertEqual(protected["fault"]["cold_delivered"], 0)
+        self.assertEqual(control["fault"]["cold_delivered"], 0)
+
+    def assert_overlap_evidence(self, state):
+        samples = state["samples"]
+        result = state["result"]
+        self.assertEqual(len(samples), 11)
+        self.assertEqual([sample["second"] for sample in samples], list(range(1, 12)))
+        self.assertEqual(sum(sample["delivered"] + sample["errors"] for sample in samples), 132)
+        for sample in samples:
+            self.assertEqual(sample["delivered"], sample["warm_delivered"] + sample["cold_delivered"])
+            self.assertEqual(sample["errors"], sample["warm_errors"] + sample["cold_errors"])
+            self.assertIs(sample["origin_online"], sample["phase"] != "fault")
+        for phase, count in (("baseline", 3), ("fault", 4), ("recovery", 4)):
+            phase_samples = [sample for sample in samples if sample["phase"] == phase]
+            self.assertEqual(len(phase_samples), count)
+            for name, value in result[phase].items():
+                self.assertGreaterEqual(value, 0)
+                self.assertEqual(value, sum(sample[name] for sample in phase_samples))
+        fault = result["fault"]
+        self.assertEqual(fault["warm_delivered"] + fault["warm_errors"], 32)
+        self.assertEqual(fault["cold_delivered"] + fault["cold_errors"], 16)
+        self.assertEqual(fault["relay_b"], 0)
+        self.assertEqual(fault["origin"], 0)
+        self.assertGreater(fault["cold_errors"], 0)
+        self.assertEqual(result["baseline"]["errors"], 0)
+        self.assertEqual(result["recovery"]["errors"], 0)
+        self.assertTrue(result["stable"], result)
+        recovery = [sample for sample in samples if sample["phase"] == "recovery"]
+        self.assertTrue(all(sample["origin"] == 0 and sample["errors"] == 0
+                            and sample["relay_b"] > 0 for sample in recovery[-2:]))
 
     def assert_scenario_evidence(self, scenario, state):
         samples = state["samples"]
