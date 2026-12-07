@@ -25,8 +25,9 @@ class Delivery(NamedTuple):
     milliseconds: float
 
 
-def fetch(key, edges=None, *, verify=False):
-    ranked = rank_edges(key, EDGES if edges is None else edges)
+def fetch(key, edges=None, *, verify=False, ordered=False, attempts=None):
+    candidates = EDGES if edges is None else edges
+    ranked = list(candidates) if ordered else rank_edges(key, candidates)
     home = ranked[0]
     start = time.monotonic()
     expected = f"content of {key}".encode() if verify else None
@@ -35,10 +36,17 @@ def fetch(key, edges=None, *, verify=False):
             with urllib.request.urlopen(edge + "/obj/" + key, timeout=1) as resp:
                 content = resp.read()
                 if expected is not None and content != expected:
+                    if attempts is not None:
+                        attempts.append({"edge": edge, "status": "invalid"})
                     continue
                 ms = (time.monotonic() - start) * 1000
+                if attempts is not None:
+                    attempts.append({"edge": edge, "status": resp.headers['X-Cache']})
                 return Delivery(home, edge, resp.headers['X-Cache'], ms)
-        except (OSError, IncompleteRead):  # Try the next edge after a failed response.
+        except (OSError, IncompleteRead) as error:  # Try the next edge after a failed response.
+            if attempts is not None:
+                attempts.append({"edge": edge, "status": "origin unavailable"
+                                 if getattr(error, "code", None) == 503 else "unavailable"})
             continue
 
 

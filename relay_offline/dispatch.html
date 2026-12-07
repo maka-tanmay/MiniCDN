@@ -11,9 +11,9 @@
 </head>
 <body>
   <header class="shift-header">
-    <a class="shift-brand" href="/"><span aria-hidden="true"></span>Relay City</a>
+    <a class="shift-brand" href="/play"><span aria-hidden="true"></span>Relay City</a>
     <nav class="shift-nav" aria-label="Relay City sections">
-      <a href="/">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch" aria-current="page">Dispatch log</a>
+      <a href="/play">Play</a><a href="/">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch" aria-current="page">Dispatch log</a>
     </nav>
   </header>
   <main class="dispatch-log" id="dispatch-log">
@@ -23,6 +23,13 @@
       <a class="next-dispatch" id="next-dispatch" href="/">Open campaign</a>
     </section>
     <div class="dispatch-ledger">
+      <section class="harbor-ledger" aria-labelledby="harbor-title">
+        <div class="harbor-log-heading">
+          <h2 id="harbor-title">Harbor Dispatch</h2>
+          <a href="/play">Play the harbor board</a>
+        </div>
+        <ul class="dispatch-rows" id="harbor-log"></ul>
+      </section>
       <section aria-labelledby="campaign-title">
         <h2 id="campaign-title">Festival campaign</h2>
         <ul class="dispatch-rows" id="mission-log"></ul>

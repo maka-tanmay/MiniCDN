@@ -1,4 +1,4 @@
-import {loadCampaign, loadTrials} from './shift.js';
+import {loadCampaign, loadHarbor, loadTrials} from './shift.js';
 
 const missions = [
   ['warm', 'Warm the Relays', 'Stage clips before the festival opens.'],
@@ -49,6 +49,11 @@ function render() {
   byId('dispatch-status').textContent = campaignDone && stormDone
     ? 'Shift complete. The city is back online.'
     : `${count} of 3 campaign missions complete${stormDone ? ' · Storm Shift recovered' : ''}`;
+
+  const harborRuns = Object.values(loadHarbor());
+  byId('harbor-log').replaceChildren(...(harborRuns.length ? harborRuns.map(run => row(
+    run.title, `${run.prep} prep requests · ${run.origin} origin requests during the wave`, `${run.delivered} / ${run.total} delivered`,
+  )) : [row('First delivery', 'Choose a clip and place a copy at a relay.', 'Ready')]));
 
   byId('mission-log').replaceChildren(...missions.map(([id, title, prompt], index) => {
     const saved = progress[id];

@@ -82,10 +82,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run a MiniCDN edge cache.")
     parser.add_argument("port", type=int)
     parser.add_argument("--origin", default=ORIGIN, help="origin URL (defaults to localhost:8000)")
+    parser.add_argument("--capacity", type=int, default=CAPACITY, help="maximum cached objects (default 50)")
     parser.add_argument("--ttl", type=float, default=0, metavar="SECONDS",
                         help="expire objects this many seconds after fetching (0 disables expiry)")
     args = parser.parse_args()
     ORIGIN = args.origin
+    if args.capacity < 1:
+        parser.error("--capacity must be a positive number of objects")
+    CAPACITY = args.capacity
     if not math.isfinite(args.ttl) or args.ttl < 0:
         parser.error("--ttl must be a finite, non-negative number of seconds")
     EdgeHandler.ttl = args.ttl

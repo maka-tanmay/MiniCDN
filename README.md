@@ -8,7 +8,7 @@ A small content delivery network that runs as separate Python processes on one l
 python3 -B relay_offline.py
 ```
 
-[Open the local game](http://127.0.0.1:8765/) · [Chaos lab](http://127.0.0.1:8765/chaos) · [Campaign screenshots](https://github.com/maka-tanmay/MiniCDN/pull/1)
+[Play Harbor Dispatch](http://127.0.0.1:8765/play) · [Campaign](http://127.0.0.1:8765/) · [Chaos lab](http://127.0.0.1:8765/chaos) · [Dispatch log](http://127.0.0.1:8765/dispatch) · [Campaign screenshots](https://github.com/maka-tanmay/MiniCDN/pull/1)
 
 ## Tests
 

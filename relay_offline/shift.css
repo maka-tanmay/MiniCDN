@@ -50,6 +50,7 @@
 @media (max-width: 530px) {
   .shift-header { flex-direction: column; align-items: stretch; gap: 5px; padding: 7px 0 6px; }
   .shift-brand { min-height: 34px; font-size: 1.18rem; }
-  .shift-nav { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .shift-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .shift-nav a { padding-inline: 5px; }
 }
+@media (max-width: 368px) { .shift-nav a { font-size: .75rem; } }

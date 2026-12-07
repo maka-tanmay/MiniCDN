@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a20">
+  <title>Harbor Dispatch · Relay City</title>
+  <link rel="stylesheet" href="/play.css">
+  <link rel="stylesheet" href="/shift.css">
+  <script type="module" src="/play.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#dispatch-controls">Skip to dispatch controls</a>
+  <header class="shift-header">
+    <a class="shift-brand" href="/play"><span aria-hidden="true"></span>Relay City</a>
+    <nav class="shift-nav" aria-label="Relay City sections">
+      <a href="/play" aria-current="page">Play</a><a href="/">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch">Dispatch log</a>
+    </nav>
+  </header>
+  <main>
+    <header class="title">
+      <h1 id="game-title">Harbor Dispatch</h1>
+      <span id="wave-count">Connecting…</span>
+    </header>
+    <div class="wave-brief">
+      <h2 id="wave-title">Preparing the harbor</h2>
+      <p id="goal">Connect to the local relays to begin.</p>
+    </div>
+    <div class="board-layout">
+      <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast">
+        <section id="choose" aria-labelledby="action-title">
+          <h2 id="action-title" tabindex="-1">Choose a clip</h2>
+          <p id="instruction">Select a clip, then tap a relay slot on the map.</p>
+          <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
+          <p id="plan" class="plan" role="status" hidden></p>
+          <div class="actions">
+            <button type="button" id="send" disabled>Send wave</button>
+            <button type="button" id="undo" hidden>Undo plan</button>
+          </div>
+        </section>
+        <p id="error" role="alert" hidden></p>
+        <button type="button" id="recover" hidden>Try this wave again</button>
+        <section id="review" aria-labelledby="result-title" hidden>
+          <h2 id="result-title" tabindex="-1">Delivery result</h2>
+          <dl id="scores"></dl>
+          <p id="consequence"></p>
+          <p id="comparison"></p>
+          <div class="actions">
+            <button type="button" id="next" class="primary">Next wave</button>
+            <button type="button" id="retry">Retry same wave</button>
+            <a id="log" class="primary" href="/dispatch" hidden>Open Dispatch log</a>
+          </div>
+        </section>
+        <section class="demand" aria-labelledby="demand-title">
+          <h2 id="demand-title">Incoming requests</h2>
+          <ul id="demand"></ul>
+          <details class="rules">
+            <summary>About these routes</summary>
+            <p>Each group tries the shown relays in order. Each relay holds one copy in Harbor Dispatch. A wave uses real local servers and requests.</p>
+          </details>
+        </section>
+      </section>
+      <section class="network" aria-label="Harbor relay board">
+        <div class="harbor" id="harbor" role="group" aria-label="Live harbor map and relay slots">
+          <canvas id="harbor-routes" class="route-canvas" aria-hidden="true"></canvas>
+          <div class="map-top"><span id="map-hint">Choose a clip first</span><span id="wave-live" hidden></span></div>
+          <div class="viewer" id="viewer-node" aria-hidden="true"><span id="viewer-name">Jo</span></div>
+          <div class="origin-node" id="origin-node"><strong>Origin archive</strong><small id="origin">Online</small></div>
+          <div class="relay-slots">
+            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+            <button type="button" class="relay b" data-relay="B" disabled><span>Relay B</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+            <button type="button" class="relay c" data-relay="C" disabled><span>Relay C</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+          </div>
+          <p id="route-trace" class="route-trace" role="status"></p>
+        </div>
+        <section id="routes-panel" aria-labelledby="routes-title" hidden>
+          <div class="route-heading">
+            <h2 id="routes-title">Follow a real request</h2>
+            <span id="event-count"></span>
+          </div>
+          <label for="routes">Request</label>
+          <select id="routes"></select>
+          <div class="route-actions">
+            <button type="button" id="route-prev">Previous event</button>
+            <button type="button" id="step">Next event</button>
+            <button type="button" id="replay">Replay trace</button>
+          </div>
+        </section>
+      </section>
+    </div>
+    <button type="button" id="reset" class="reset" disabled>Restart dispatch</button>
+    <noscript><p>Enable JavaScript to play Harbor Dispatch.</p></noscript>
+  </main>
+</body>
+</html>

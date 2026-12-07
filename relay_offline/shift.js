@@ -1,5 +1,6 @@
 const campaignKey = 'relay-city-progress-v1';
 const trialKey = 'relay-city-trials-v1';
+const harborKey = 'relay-city-harbor-v1';
 const campaignMissions = ['warm', 'outage', 'expiry'];
 const drills = ['crash', 'flaky', 'partition', 'overlapOn', 'overlapOff'];
 let sessionTrials = {};
@@ -19,6 +20,26 @@ export function loadCampaign() {
     const entry = saved[id];
     return isCount(entry?.delivered) && isCount(entry?.origin) ? [[id, entry]] : [];
   }));
+}
+
+export function loadHarbor() {
+  const saved = readStorage(harborKey);
+  return Object.fromEntries([0, 1, 2].flatMap(wave => {
+    const result = saved[wave];
+    if (!result || typeof result.title !== 'string') return [];
+    const counters = [result.delivered, result.total, result.prep, result.origin];
+    return counters.every(isCount) && result.delivered <= result.total ? [[wave, result]] : [];
+  }));
+}
+
+export function recordHarbor(state) {
+  if (state.phase !== 'complete' || !state.result) return;
+  const {delivered, total, prep, origin} = state.result;
+  const history = loadHarbor();
+  const entry = {title: state.title, delivered, total, prep, origin};
+  if (JSON.stringify(history[state.wave]) === JSON.stringify(entry)) return;
+  history[state.wave] = entry;
+  try { localStorage.setItem(harborKey, JSON.stringify(history)); } catch { /* Continue without a saved log. */ }
 }
 
 export function loadTrials() {

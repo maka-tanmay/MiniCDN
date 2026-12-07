@@ -36,6 +36,10 @@ h1 { font: italic 700 clamp(2.7rem, 6vw, 5.3rem)/.98 Georgia, serif; letter-spac
 .dispatch-ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 5vw, 54px); margin-top: 24px; }
 .dispatch-ledger h2 { font: 700 1.55rem/1.2 Georgia, serif; margin-bottom: .55rem; }
 .dispatch-ledger p { color: var(--muted); font-size: .86rem; }
+.harbor-ledger { grid-column: 1 / -1; }
+.harbor-log-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+.harbor-log-heading a { font-size: .84rem; text-wrap: balance; }
+.harbor-ledger .dispatch-rows li { grid-template-columns: minmax(0, 1fr) auto; }
 .dispatch-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .dispatch-rows li {
   display: grid;
