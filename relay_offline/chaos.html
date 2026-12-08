@@ -13,7 +13,7 @@
   <header class="shift-header">
     <a class="shift-brand" href="/play"><span aria-hidden="true"></span>Relay City</a>
     <nav class="shift-nav" aria-label="Relay City sections">
-      <a href="/play">Play</a><a href="/">Campaign</a><a href="/chaos" aria-current="page">Chaos lab</a><a href="/dispatch">Dispatch log</a>
+      <a id="play-link" href="/play">Play</a><a href="/">Campaign</a><a href="/chaos" aria-current="page">Chaos lab</a><a href="/dispatch">Dispatch log</a>
     </nav>
   </header>
   <main>
@@ -26,13 +26,13 @@
     </div>
     <section id="recovery-guide" class="recovery-guide" aria-labelledby="recovery-title" hidden>
       <h2 id="recovery-title">Watch the network recover</h2>
-      <p>Start a fresh test network, stop the library and one tower, see what kept playing, then bring them back.</p>
+      <p>The video library and Central Tower will go offline together.</p>
       <ol class="recovery-steps" aria-label="Recovery test progress">
         <li data-step="baseline"><strong>Check the network</strong><span>Measure normal deliveries.</span><small class="recovery-step-state">Waiting</small></li>
         <li data-step="fault"><strong>Stop the library and tower</strong><span>Compare saved clips with new requests.</span><small class="recovery-step-state">Waiting</small></li>
         <li data-step="recovery"><strong>Restore and check</strong><span>Verify deliveries and settled traffic.</span><small class="recovery-step-state">Waiting</small></li>
       </ol>
-      <p id="recovery-summary" role="status" aria-live="polite" aria-atomic="true">Reserve copies are on. Start the test when you’re ready.</p>
+      <p id="recovery-summary" role="status" aria-live="polite" aria-atomic="true">Backup copies are on.</p>
     </section>
     <div class="layout">
       <details id="tool-drawer" class="tool-drawer" open>
@@ -59,11 +59,11 @@
           <div class="nodes" aria-label="Request routes">
             <div class="node viewers">Viewers</div>
             <span class="link ingress" aria-hidden="true">→</span>
-            <div class="node relay">Relay B <span id="relay-state">Ready</span></div>
+            <div class="node relay"><strong id="relay-label">Relay B</strong> <span id="relay-state">Ready</span></div>
             <span class="link uplink" aria-hidden="true">→</span>
-            <div class="node origin">Origin <span id="origin-state">Ready</span></div>
+            <div class="node origin"><strong id="library-label">Origin</strong> <span id="origin-state">Ready</span></div>
             <span class="link branch" aria-hidden="true">↘</span>
-            <div class="node backups" id="backups">Relays A + C <span id="backup-state">Ready</span></div>
+            <div class="node backups" id="backups"><strong id="backup-label">Relays A + C</strong> <span id="backup-state">Ready</span></div>
             <span class="link return" aria-hidden="true">↗</span>
           </div>
           <p id="world-caption">Select a fault to begin a measured run.</p>

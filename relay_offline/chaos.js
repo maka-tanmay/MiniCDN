@@ -29,9 +29,20 @@ let savedRun = null;
 if (guidedRecovery) {
   document.body.dataset.guidedRecovery = 'true';
   byId('recovery-guide').hidden = false;
-  byId('tool-drawer').open = false;
+  const drawer = byId('tool-drawer');
+  drawer.open = false;
+  drawer.querySelector('summary').textContent = 'Details and other tests';
+  const controls = drawer.querySelector('.controls');
+  for (const selector of ['.recovery-steps', '.phases', '.metrics', '.chart-wrap', '#overlap-evidence', '.evidence']) {
+    drawer.insertBefore(document.querySelector(selector), controls);
+  }
+  byId('world').insertBefore(byId('notice'), byId('launch-drill'));
   byId('protect').checked = true;
-  setText('page-title', 'Recovery test');
+  setText('page-title', 'Storm test');
+  setText('play-link', 'Back to harbor');
+  setText('relay-label', 'Central Tower');
+  setText('library-label', 'Video library');
+  setText('backup-label', 'West & East Towers');
   byId('page-premise').hidden = true;
 }
 function selectTool(scenario) {
@@ -40,14 +51,14 @@ function selectTool(scenario) {
   byId('world').dataset.selected = selected;
   byId('reserve-choice').hidden = selected !== 'overlap';
   setText('launch-drill', active ? phaseNames[observed.phase]
-    : guidedRecovery && selected === 'overlap' ? 'Start recovery test' : `Run ${names[selected]}`);
+    : guidedRecovery && selected === 'overlap' ? 'Start storm test' : `Run ${names[selected]}`);
   const preview = !active && (observed?.phase !== 'complete' || observed.scenario !== selected);
   byId('world').toggleAttribute('data-preview', preview);
   setText('map-sample', preview ? 'Planned fault' : 'Latest sample');
   if (preview) {
-    setText('scenario', names[selected]);
+    setText('scenario', guidedRecovery && selected === 'overlap' ? 'Library and tower' : names[selected]);
     setText('world-caption', guidedRecovery && selected === 'overlap'
-      ? 'This test stops the origin library and Relay B, then brings both back.' : toolPrompts[selected]);
+      ? 'Both servers will restart. Then we’ll check that deliveries settle.' : toolPrompts[selected]);
     setText('relay-state', '—');
     setText('origin-state', '—');
     setText('backup-state', '—');
@@ -72,16 +83,16 @@ function renderRecoveryGuide(state) {
     const label = step.querySelector('.recovery-step-state');
     if (label.textContent !== status) label.textContent = status;
   }
-  let summary = `Reserve copies are ${byId('protect').checked ? 'on' : 'off'}. Start the test when you’re ready.`;
+  let summary = `Backup copies are ${byId('protect').checked ? 'on' : 'off'}.`;
   if (active && !overlap) {
-    summary = 'Another fault test is running. Let it finish, then choose the library and tower outage from the tools below.';
+    summary = 'Another test is running. You can follow it in Details and other tests.';
   } else if (overlap) {
     const messages = {
-      starting: 'Starting a fresh origin library and three relay towers.',
-      baseline: 'First, measuring deliveries with the library and every tower online.',
-      fault: 'The origin library and Relay B are stopped. Saved clips can still arrive through the surviving towers. New clips may be unavailable.',
-      recovery: 'The library and Relay B are back. Measuring deliveries while their caches refill and traffic settles.',
-      error: 'The test was interrupted. Recovery has not been verified. Check the message below and try again.',
+      starting: 'Starting the test network.',
+      baseline: 'Checking deliveries before the storm.',
+      fault: 'The library and Central Tower are down. The other towers are serving saved copies.',
+      recovery: 'Both servers are back. Checking that deliveries settle.',
+      error: 'The test stopped early. Recovery has not been verified. Try again when ready.',
     };
     summary = messages[state.phase] || summary;
     if (state.phase === 'complete' && state.result) {
@@ -89,10 +100,10 @@ function renderRecoveryGuide(state) {
       const warmTotal = fault.warm_delivered + fault.warm_errors;
       const coldTotal = fault.cold_delivered + fault.cold_errors;
       const recoveryTotal = recovery.delivered + recovery.errors;
-      const counts = `During the outage, ${fault.warm_delivered}/${warmTotal} requests for saved clips arrived, and ${fault.cold_delivered}/${coldTotal} requests for uncached clips arrived. After restoration, ${recovery.delivered}/${recoveryTotal} requests arrived.`;
+      const counts = `During the outage, ${fault.warm_delivered}/${warmTotal} requests for saved clips arrived and ${fault.cold_delivered}/${coldTotal} for new clips arrived. After restart, ${recovery.delivered}/${recoveryTotal} requests arrived.`;
       summary = stable === true
-        ? `Recovery verified. ${counts} In both final samples, the library was online with no origin fetches, Relay B served requests, and no deliveries failed.`
-        : `Recovery was not verified. ${counts} The final checks did not confirm stable traffic. Run the test again to investigate.`;
+        ? `Recovery verified. ${counts} Two final checks confirmed both servers online, no delivery failures and no new library fetches.`
+        : `Recovery was not verified. ${counts} The final checks did not confirm stable traffic.`;
       byId('recovery-summary').dataset.verdict = stable === true ? 'pass' : 'fail';
     }
   }
@@ -130,7 +141,7 @@ function render(state) {
   renderRecoveryGuide(state);
   if (active && names[scenario]) selected = scenario;
   setText('status', phaseNames[phase]);
-  setText('scenario', names[scenario] || 'Awaiting dispatch');
+  setText('scenario', guidedRecovery && scenario === 'overlap' ? 'Library and tower' : names[scenario] || 'Awaiting dispatch');
   document.querySelectorAll('[data-scenario]').forEach(button => {
     button.disabled = pending || active;
     button.setAttribute('aria-pressed', String(button.dataset.scenario === selected));
@@ -179,7 +190,14 @@ function render(state) {
     complete: 'Final sample shown. Change your setup and run again to compare.',
     error: 'This run ended before the recovery check completed.',
   };
-  setText('world-caption', captions[phase]);
+  setText('world-caption', guidedRecovery && overlap ? {
+    starting: 'Preparing the library and three towers.',
+    baseline: 'The library and every tower are online.',
+    fault: 'The other towers can serve clips they already hold.',
+    recovery: 'Central Tower is taking requests again.',
+    complete: state.result?.stable === true ? 'The network recovered and traffic settled.' : 'The recovery checks did not pass.',
+    error: 'Check the message below before trying again.',
+  }[phase] || captions[phase] : captions[phase]);
   for (const key of ['delivered', 'errors', 'failovers', 'origin']) {
     setText(key, samples.length ? number(total(samples, key)) : '—');
   }
