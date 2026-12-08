@@ -188,6 +188,30 @@ select#routes { display: block; width: 100%; padding: 8px 10px; background: #182
 .reset { margin: 20px 0 28px; background: transparent; border-color: var(--line); font-size: 12px; }
 .play-options { display: flex; flex-wrap: wrap; gap: 10px; }
 
+.learning-note {
+  margin: 12px 0 0;
+  padding: 12px 15px;
+  border: 1px solid #6f826f;
+  border-radius: 6px;
+  background: #162a2a;
+}
+.learning-note h2 {
+  margin: 0 0 5px;
+  color: var(--mint);
+  font-size: 13px;
+}
+.learning-content { display: grid; gap: 4px; }
+.learning-content p { max-width: 70ch; font-size: 13px; line-height: 1.45; }
+#learning-plain { color: #fff1d6; }
+#learning-term, .learning-punctuation { color: var(--amber); }
+#learning-example { margin-top: 2px; color: #d3ddce; }
+#options-lesson { max-width: 560px; }
+#options-lesson .learning-note { margin: 0 0 24px; }
+#controls-lesson { grid-column: 1 / -1; }
+#controls-lesson:empty { display: none; }
+#controls-lesson .learning-note { padding: 10px 11px; }
+#board-actions .actions { margin-top: 10px; }
+
 .opening-dialogue {
   position: absolute;
   z-index: 4;
@@ -268,6 +292,7 @@ html[data-motion="off"] .mission-call { animation: none; }
 .audience-outcomes strong { flex: none; color: var(--amber); }
 .audience-outcomes li[data-reached="true"] strong { color: var(--mint); }
 #consequence { margin: 10px 0; }
+#cdn-takeaway { margin-bottom: 8px; }
 .signal {
   position: absolute;
   left: -5px;

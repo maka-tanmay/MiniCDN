@@ -38,7 +38,7 @@
           <p id="instruction">Pick a video, then choose a booth on the map.</p>
           <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
           <p id="plan" class="plan" role="status" hidden></p>
-          <div class="actions">
+          <div class="actions" id="dispatch-actions">
             <button type="button" id="send" disabled>Press play for the crowd</button>
             <button type="button" id="undo" hidden>Undo plan</button>
           </div>
@@ -53,6 +53,7 @@
           <h2 id="result-title" tabindex="-1">Delivery result</h2>
           <ul id="audience-outcomes" class="audience-outcomes" aria-label="What each group saw"></ul>
           <p id="consequence"></p>
+          <p id="cdn-takeaway" hidden>The library holds the original and the nearby booths serve copies. Together they form a <strong>content delivery network (CDN)</strong>.</p>
           <p id="comparison"></p>
           <div class="actions">
             <button type="button" id="next" class="primary">Next wave</button>
@@ -64,12 +65,13 @@
             <dl id="scores"></dl>
           </details>
         </section>
+        <div id="controls-lesson"></div>
         <section class="demand" aria-labelledby="demand-title">
           <h2 id="demand-title">Who’s waiting to watch</h2>
           <ul id="demand"></ul>
           <details class="rules">
             <summary>How the video travels</summary>
-            <p>A booth (relay) can hold a saved copy (cache). The video library (origin) holds the original. Each audience tries the shown booths in order. These trips come from requests to real servers on this computer.</p>
+            <p>The video library (origin server) holds the original. A nearby booth (edge server) can keep a saved copy (cache). Each audience tries the booths on its route in order. The map shows requests to real servers on this computer.</p>
           </details>
         </section>
       </section>
@@ -104,6 +106,17 @@
           </div>
           <p id="route-trace" class="route-trace" role="status" hidden></p>
         </div>
+        <div id="board-lesson">
+          <aside class="learning-note" id="learning-note" aria-labelledby="learning-heading" hidden>
+            <h2 id="learning-heading">Behind that move</h2>
+            <div class="learning-content" role="status" aria-atomic="true">
+              <p id="learning-plain"></p>
+              <p><strong id="learning-term"></strong><span class="learning-punctuation">.</span> <span id="learning-definition"></span></p>
+              <p id="learning-example"></p>
+            </div>
+          </aside>
+        </div>
+        <div id="board-actions"></div>
         <section id="routes-panel" aria-labelledby="routes-title" hidden>
           <div class="route-heading">
             <h2 id="routes-title">Follow a real request</h2>
@@ -116,6 +129,7 @@
             <button type="button" id="step">Next event</button>
             <button type="button" id="replay">Replay trace</button>
           </div>
+          <div id="trace-lesson"></div>
         </section>
       </section>
     </div>
@@ -123,6 +137,7 @@
       <button type="button" id="motion-toggle" class="reset" aria-pressed="false">Pause motion</button>
       <button type="button" id="reset" class="reset" hidden disabled>Restart story</button>
     </footer>
+    <div id="options-lesson"></div>
     <noscript><p>Enable JavaScript to play Harbor Dispatch.</p></noscript>
   </main>
 </body>
