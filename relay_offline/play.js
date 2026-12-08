@@ -1,6 +1,6 @@
 import {recordHarbor} from './shift.js';
 import {clips, locations, outcomes, pierReply, scenes} from './play-story.js';
-import {dashboardNote, deliveryNote, traceNote} from './play-lessons.js';
+import {dashboardNote, deliveryNote, introTripNote, traceNote} from './play-lessons.js';
 
 const byId = id => document.getElementById(id);
 const map = byId('harbor');
@@ -41,13 +41,15 @@ function showLesson(lesson, anchor) {
 }
 
 function showStateLesson(previous) {
-  const {phase, wave, live, plan} = state;
-  if (previous?.wave === wave && previous.phase === phase && previous.live?.ready === live?.ready) return;
+  const {phase, wave, live, plan, tower_built: built} = state;
+  if (previous?.wave === wave && previous.phase === phase && previous.live?.ready === live?.ready &&
+      previous.tower_built === built && (wave > 0 || previous.live?.completed === live?.completed)) return;
   const anchor = wave === 0 ? 'board-lesson' : 'controls-lesson';
   if (phase === 'running' || phase === 'complete') {
     showLesson(deliveryNote(state), anchor);
   } else if (phase === 'planning') {
-    if (plan) showLesson(dashboardNote('stage', state), 'board-lesson');
+    if (wave === 0 && built) showLesson(dashboardNote('build', state), 'board-lesson');
+    else if (plan) showLesson(dashboardNote('stage', state), 'board-lesson');
     else if (state.previous) showLesson(dashboardNote('retry', state), anchor);
     else if (wave > 0) showLesson(dashboardNote('next', state), anchor);
     else byId('learning-note').hidden = true;
@@ -145,12 +147,12 @@ function drawRoute() {
 }
 
 function eventText(event) {
-  const booth = `${locations[event.node]} (${event.node})`;
-  if (event.status === 'HIT') return `${booth} had a saved copy and sent it back.`;
-  if (event.status === 'MISS') return `${booth} fetched a copy from the library and sent it back.`;
-  if (event.status === 'origin unavailable') return `${booth} had no copy and could not reach the library.`;
-  if (event.status === 'invalid') return `${booth} sent the wrong video. The viewer tried the next route.`;
-  return `${booth} could not be reached. The viewer tries the next listed booth if there is one.`;
+  const tower = `${locations[event.node]} (${event.node})`;
+  if (event.status === 'HIT') return `${tower} had a saved copy and sent it back.`;
+  if (event.status === 'MISS') return `${tower} fetched a copy from the library and sent it back.`;
+  if (event.status === 'origin unavailable') return `${tower} had no copy and could not reach the library.`;
+  if (event.status === 'invalid') return `${tower} sent the wrong video. The viewer tried the next route.`;
+  return `${tower} could not be reached. The viewer tries the next listed tower if there is one.`;
 }
 
 function sendSignal(route, event) {
@@ -163,12 +165,12 @@ function sendSignal(route, event) {
   if (!relay || map.dataset.motion === 'off') return;
 
   const viewer = point(requestSource(route));
-  const booth = point(relay);
+  const tower = point(relay);
   const library = point(byId('origin-node'));
-  const legs = [[viewer, booth]];
-  if (event.status === 'MISS' || event.status === 'origin unavailable') legs.push([booth, library]);
-  if (event.status === 'MISS') legs.push([library, booth]);
-  if (route.served === event.node) legs.push([booth, viewer]);
+  const legs = [[viewer, tower]];
+  if (event.status === 'MISS' || event.status === 'origin unavailable') legs.push([tower, library]);
+  if (event.status === 'MISS') legs.push([library, tower]);
+  if (route.served === event.node) legs.push([tower, viewer]);
   const frames = legs.flatMap(([from, to], index) => {
     const [x, y] = from;
     const [endX, endY] = to;
@@ -202,7 +204,8 @@ function showTrace(route, step) {
   const summary = event ? eventText(event) : 'The viewer sends a request.';
   const end = step === route.path.length;
   const outcome = end && !route.served ? ' Delivery failed.' : '';
-  write('route-trace', `${route.viewer} · ${nameOf(route.clip)}. ${summary}${outcome}`);
+  const play = state.wave === 0 && state.phase === 'running' ? (state.live.completed === 1 ? 'First play. ' : 'Second play. ') : '';
+  write('route-trace', `${play}${route.viewer} · ${nameOf(route.clip)}. ${summary}${outcome}`);
   byId('route-prev').disabled = step <= 1;
   byId('step').disabled = end;
   drawRoute();
@@ -258,22 +261,20 @@ function renderChoices(planning) {
 function renderBoard(planning, running, preparing, opening) {
   const live = state.live;
   const intro = state.wave === 0;
-  const copyAvailable = intro && state.phase === 'complete' && !state.result.hits;
   for (const button of relayButtons) {
     const relay = button.dataset.relay;
     const offline = state.fault.relay === relay;
     const planned = state.plan?.relay === relay && planning;
     const eligible = state.legal.includes(relay);
     button.hidden = opening || (intro && !eligible);
-    button.disabled = !eligible || busy || !connected || (intro ? !copyAvailable : !planning || !selected);
+    button.disabled = intro || !eligible || busy || !connected || !planning || !selected;
     button.dataset.offline = String(offline);
     button.dataset.planned = String(planned);
-    button.dataset.eligible = String(eligible && (intro ? copyAvailable : planning && Boolean(selected)));
+    button.dataset.eligible = String(!intro && eligible && planning && Boolean(selected));
     const clip = nameOf(planned ? state.plan.clip : state.slots[relay]);
     const status = offline ? (live?.ready ? 'Offline' : 'Out this wave') : planned ? 'Queued' : clip ? 'Copy ready' : 'Online';
-    const showCopyAction = copyAvailable && eligible;
-    const slot = showCopyAction ? 'Keep a copy here' : clip || 'No saved video';
-    const health = intro ? showCopyAction ? 'For the next play' : planned ? 'Copy queued' : clip ? 'Copy ready' : 'Holds one video' : status;
+    const slot = clip || (intro ? 'Empty storage' : 'No saved video');
+    const health = intro ? clip ? 'Copy saved' : 'Holds one video' : status;
     const label = `${locations[relay]} (${relay})`;
     button.querySelector('span').textContent = label;
     button.querySelector('.slot').textContent = slot;
@@ -285,17 +286,16 @@ function renderBoard(planning, running, preparing, opening) {
   library.dataset.offline = String(originOffline);
   library.hidden = opening;
   write('origin', intro ? 'Original video' : originOffline ? 'Offline' : state.fault.origin ? 'Out this wave' : 'Online');
-  write('map-hint', preparing ? 'Getting the booths ready' : running ? 'The crowd is trying to watch' : planning ?
-    selected ? 'Choose a highlighted booth' : 'Choose a video first' : 'Recorded route');
+  write('map-hint', preparing ? 'Getting the towers ready' : running ? 'The crowd is trying to watch' : planning ?
+    selected ? 'Choose a highlighted tower' : 'Choose a video first' : 'Recorded route');
   byId('map-hint').hidden = intro;
   byId('wave-live').hidden = intro || !running || preparing;
   if (!intro && running && !preparing) write('wave-live', `${live.completed} of ${live.total} handled`);
   const action = byId('viewer-action');
-  const warm = intro && state.plan;
-  const readyForStorm = intro && state.phase === 'complete' && state.result.hits;
-  action.hidden = opening || !intro || (!planning && !readyForStorm);
+  const introFinished = intro && state.phase === 'complete';
+  action.hidden = opening || !intro || (!planning && !introFinished);
   action.disabled = busy || !connected;
-  write('viewer-action', readyForStorm ? 'Answer Luz at East Pier' : warm ? 'Play from the booth' : 'Test the replay with Jo');
+  write('viewer-action', introFinished ? 'Help Dad watch' : 'Play Maya’s video');
 }
 
 function renderDemand() {
@@ -358,7 +358,7 @@ function renderResult() {
     group.append(key, count);
     return group;
   }));
-  write('consequence', 'With the library down, the video had to come from a booth the viewer could still reach.');
+  write('consequence', 'With the library down, the video had to come from a tower the viewer could still reach.');
   const previous = state.previous;
   byId('comparison').hidden = !previous;
   if (previous) {
@@ -382,9 +382,29 @@ function renderResult() {
     const index = Math.max(0, pierRequest);
     const route = result.routes[index];
     byId('routes').selectedIndex = index;
-    showTrace(route, route.path.length);
+    if (state.wave > 0) showTrace(route, route.path.length);
+    else {
+      write('trip-total', `${result.origin} trip${result.origin === 1 ? '' : 's'} to the library across both plays`);
+      for (const [index, id] of ['first-trip', 'second-trip'].entries()) {
+        const trip = result.routes[index];
+        byId(id).disabled = !trip;
+        write(`${id}-path`, trip?.cache === 'MISS' ? 'Tower fetched from the library' :
+          trip?.cache === 'HIT' ? 'Tower used its saved copy' : 'Video unavailable');
+      }
+      showIntroTrip(result.routes.length - 1);
+    }
   }
   recordHarbor(state);
+}
+
+function showIntroTrip(index, replay = false) {
+  const route = state.result?.routes[index];
+  if (!route) return;
+  byId('first-trip').setAttribute('aria-pressed', String(index === 0));
+  byId('second-trip').setAttribute('aria-pressed', String(index === 1));
+  if (replay) signalSignature = '';
+  showTrace(route, route.path.length);
+  showLesson(introTripNote(route, index), 'board-lesson');
 }
 
 function render(next) {
@@ -401,7 +421,7 @@ function render(next) {
   const complete = state.phase === 'complete';
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
-  const opening = intro && planning && !state.plan && !state.previous;
+  const opening = intro && planning && !state.tower_built;
   const scene = scenes[state.wave];
   const east = complete ? outcomes(state.demand, state.result.routes).find(group => group.id === 'east-replay') : null;
   byId('board').dataset.intro = String(intro);
@@ -413,6 +433,9 @@ function render(next) {
   byId('west-pier').hidden = intro;
   byId('east-pier').hidden = intro;
   byId('opening-dialogue').hidden = !opening;
+  byId('tower-site').hidden = !intro;
+  byId('tower-pad').hidden = !opening;
+  byId('tower-art').hidden = !intro || !state.tower_built;
   byId('story-start').disabled = busy || !connected;
   byId('replay-still').hidden = !intro || !complete || !state.result.delivered;
   byId('mission-call').hidden = !scene || !planning;
@@ -431,13 +454,14 @@ function render(next) {
   placeDispatchActions();
   byId('review').hidden = intro || !complete;
   byId('routes-panel').hidden = intro || !complete;
+  byId('intro-trips').hidden = !intro || !complete;
   byId('demand').parentElement.hidden = intro || complete;
   byId('recover').hidden = !failed;
   byId('clips').hidden = running;
   byId('clips').dataset.primary = String(planning && !selected && !state.plan);
-  write('action-title', running ? 'The crowd pressed play' : 'Choose a video to save');
+  write('action-title', running ? 'The crowd pressed play' : 'Pick a video to keep');
   write('instruction', preparing ? 'Getting your video copies ready.' :
-    running ? 'Follow a viewer’s route on the map.' : 'Pick a video, then choose a booth on the map.');
+    running ? 'Follow a viewer’s route on the map.' : 'Pick a video, then choose a tower on the map.');
   byId('send').disabled = busy || !planning || !connected;
   byId('send').classList.toggle('primary', Boolean(state.plan) && !running);
   write('send', preparing ? 'Preparing…' : running ? 'Delivering…' : 'Press play for the crowd');
@@ -452,15 +476,8 @@ function render(next) {
     const cost = plan.cost ? 'One trip to the library to save it.' : 'Already saved here.';
     write('plan', `${verb} ${clip} at ${locations[plan.relay]}.${replace} ${cost}`);
   }
-  byId('route-trace').hidden = intro && planning && !state.plan;
-  if (complete) {
-    renderResult();
-    if (intro) {
-      write('route-trace', state.result.hits
-        ? 'Jo: “It played straight from the booth this time. The copy was already there when I pressed play.”'
-        : 'Jo: “There she is!” The booth fetched Maya’s video from the library. Can you leave a copy nearby before the storm hits?');
-    }
-  }
+  byId('route-trace').hidden = opening;
+  if (complete) renderResult();
   else {
     resultSignature = '';
     stopPlayback();
@@ -468,13 +485,13 @@ function render(next) {
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       const message = failed ? 'The video request stopped.' : intro
-        ? planning ? 'The booth will save Maya’s solo before Jo plays again.' : 'Jo is waiting for Maya’s video…'
+        ? planning ? 'West Tower is empty. Press Play to see where Maya’s video comes from.' : 'Jo is waiting for Maya’s video…'
         : planning ? 'The crowd’s paths will appear here.' : 'Waiting for the first viewer to press play…';
       write('route-trace', message);
     }
   }
   for (const id of ['retry', 'next', 'recover', 'reset']) byId(id).disabled = busy || running || !connected;
-  byId('reset').hidden = intro && planning && !state.plan && !state.previous;
+  byId('reset').hidden = opening;
   showError(state.error || '');
   showStateLesson(previous);
   if (previousJo && !opening) {
@@ -486,7 +503,7 @@ function render(next) {
     joArrival.onfinish = drawRoute;
   }
   if (complete && priorPhase === 'running') {
-    const nextControl = intro ? state.result.hits ? byId('viewer-action') : relayButtons[0] : byId('pier-message');
+    const nextControl = intro ? byId('viewer-action') : byId('pier-message');
     nextControl.focus({preventScroll: true});
   }
 }
@@ -535,7 +552,7 @@ async function act(action, details = {}) {
     busy = false;
     render(next);
     if (['next', 'retry', 'reset'].includes(action)) {
-      const target = next.wave === 0 ? byId('story-start') : byId('action-title');
+      const target = next.wave > 0 ? byId('action-title') : byId(next.tower_built ? 'viewer-action' : 'story-start');
       target.focus({preventScroll: true});
     }
     if (action === 'stage') {
@@ -543,6 +560,7 @@ async function act(action, details = {}) {
       const nextControl = next.wave === 0 ? byId('viewer-action') : relayButtons.find(button => button.dataset.relay === details.relay);
       nextControl?.focus({preventScroll: true});
     }
+    if (action === 'build') byId('viewer-action').focus({preventScroll: true});
     if (action === 'undo' || action === 'reset') {
       const anchor = state.wave === 0 ? 'board-lesson' : 'controls-lesson';
       showLesson(dashboardNote(action, state), anchor);
@@ -563,12 +581,12 @@ tray.addEventListener('click', event => {
   render(state);
   showLesson(dashboardNote('pick', state, selected), 'controls-lesson');
 });
-for (const button of relayButtons) button.addEventListener('click', () => {
-  const clip = state.wave === 0 ? state.clips[0].id : selected;
-  act('stage', {clip, relay: button.dataset.relay});
-});
+for (const button of relayButtons) button.addEventListener('click', () =>
+  act('stage', {clip: selected, relay: button.dataset.relay}));
 byId('viewer-action').addEventListener('click', () => act(state.phase === 'complete' ? 'next' : 'run'));
-byId('story-start').addEventListener('click', () => act('run'));
+byId('story-start').addEventListener('click', () => act('build', {relay:'A'}));
+byId('first-trip').addEventListener('click', () => showIntroTrip(0, true));
+byId('second-trip').addEventListener('click', () => showIntroTrip(1, true));
 byId('motion-toggle').addEventListener('click', () => {
   motionPaused = !motionPaused;
   updateMotion();

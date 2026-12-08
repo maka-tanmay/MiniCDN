@@ -14,7 +14,7 @@ CLIPS = [{"id": "replay", "name": "Encore"}, {"id": "camera", "name": "Stage cam
 WAVES = [
     {"title": "Get the festival video to Jo", "goal": "Jo is watching from the harbor.",
      "legal": ["A"], "fault": {"relay": None, "origin": False},
-     "demand": [{"id": "harbor-replay", "clip": "replay", "viewer": "Jo", "region": "Harbor", "count": 1, "path": ["A"]}]},
+     "demand": [{"id": "harbor-replay", "clip": "replay", "viewer": "Jo", "region": "Harbor", "count": 2, "path": ["A"]}]},
     {"title": "The first storm", "goal": "Relay B and the archive will go offline. One copy can reach only the viewers whose backup can find it.",
      "legal": ["A", "C"], "fault": {"relay": "B", "origin": True},
      "demand": [
@@ -39,11 +39,12 @@ class HarborBoard:
         self.worker = None
         self.reset(0, {"A": None, "B": None, "C": None})
 
-    def reset(self, wave, slots, previous=None):
+    def reset(self, wave, slots, previous=None, tower_built=None):
         self.initial_slots = dict(slots)
         self.state = {"phase": "planning", "wave": wave, "wave_count": len(WAVES),
                       "budget": 1, "clips": copy.deepcopy(CLIPS[:1] if wave == 0 else CLIPS), "slots": dict(slots),
                       "plan": None, "result": None, "live": None,
+                      "tower_built": wave != 0 if tower_built is None else tower_built,
                       "previous": copy.deepcopy(previous), "error": "",
                       **copy.deepcopy(WAVES[wave])}
 
@@ -64,18 +65,21 @@ class HarborBoard:
             if action == "reset":
                 self.reset(0, {"A": None, "B": None, "C": None})
             elif action == "retry" and phase in {"complete", "error"}:
-                self.reset(wave, self.initial_slots, self.state["result"] or self.state["previous"])
+                self.reset(wave, self.initial_slots, self.state["result"] or self.state["previous"],
+                           self.state["tower_built"])
             elif action == "next" and phase == "complete" and wave < len(WAVES) - 1:
                 slots = {"A": "camera", "B": None, "C": None} if wave == 0 else self.state["result"]["slots"]
                 self.reset(wave + 1, slots)
-            elif action == "stage" and (phase == "planning" or (
-                    wave == 0 and phase == "complete" and not self.state["result"]["hits"])):
+            elif (action == "build" and wave == 0 and phase == "planning"
+                  and not self.state["tower_built"] and not any(self.state["slots"].values())):
+                if data.get("relay", "A") != "A":
+                    raise ValueError("West Tower belongs at site A.")
+                self.state["tower_built"] = True
+            elif action == "stage" and wave > 0 and phase == "planning":
                 relay, clip = data.get("relay"), data.get("clip")
                 if (not isinstance(relay, str) or not isinstance(clip, str)
                         or relay not in self.state["legal"] or clip not in {item["id"] for item in self.state["clips"]}):
                     raise ValueError("Choose a listed clip and an available relay.")
-                if phase == "complete":
-                    self.reset(wave, self.initial_slots, self.state["result"])
                 existing = self.initial_slots[relay]
                 self.state["plan"] = {"relay": relay, "clip": clip, "cost": int(existing != clip),
                                       "replaces": existing if existing != clip else None}
@@ -83,6 +87,8 @@ class HarborBoard:
                 self.state["slots"] = dict(self.initial_slots)
                 self.state["plan"] = None
             elif action == "run" and phase == "planning":
+                if wave == 0 and not self.state["tower_built"]:
+                    raise ValueError("Place West Tower before Jo plays the video.")
                 self.state["phase"] = "running"
                 self.state["live"] = {"total": sum(group["count"] for group in self.state["demand"]),
                                       "ready": False, "completed": 0, "delivered": 0, "route": None}
@@ -100,7 +106,7 @@ class HarborBoard:
                 origin = f"http://127.0.0.1:{origin_port}"
                 origin_process = launch(stack, "origin.py", origin_port, "--port", str(origin_port))
                 edges, nodes = {}, {}
-                for relay in ("A", "B", "C"):
+                for relay in (("A",) if wave == 0 else ("A", "B", "C")):
                     port = free_port()
                     edges[relay] = f"http://127.0.0.1:{port}"
                     nodes[relay] = launch(stack, "edge.py", port, str(port), "--origin", origin, "--capacity", "1")
@@ -127,7 +133,8 @@ class HarborBoard:
                     self.state["slots"] = actual_slots
                     self.state["live"]["ready"] = True
                 result = {"delivered": 0, "total": sum(group["count"] for group in WAVES[wave]["demand"]),
-                          "origin": 0, "prep": prepared - before, "hits": 0, "routes": [], "slots": {},
+                          "origin": 0, "prep": prepared - before, "hits": 0, "routes": [],
+                          "slots": {"A": None, "B": None, "C": None},
                           "placement": {**plan, "cost": prepared - before} if plan else None}
                 relay_names = {url: relay for relay, url in edges.items()}
                 for group in WAVES[wave]["demand"]:
@@ -148,9 +155,12 @@ class HarborBoard:
                             result["delivered"] += 1
                             result["hits"] += delivery.cache == "HIT"
                         with self.lock:
+                            if delivery:
+                                self.state["slots"][relay_names[delivery.edge]] = group["clip"]
                             self.state["live"].update(completed=len(result["routes"]), delivered=result["delivered"],
                                                       route=copy.deepcopy(result["routes"][-1]))
-                        if self.stop.wait(.07):
+                        pause = (1.55 if len(result["routes"]) == 1 else .55) if wave == 0 else .07
+                        if self.stop.wait(pause):
                             return
                 if not fault["origin"]:
                     result["origin"] = json.loads(read(origin + "/stats"))["requests"] - prepared

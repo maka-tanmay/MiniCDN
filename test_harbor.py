@@ -25,11 +25,46 @@ ROOT = Path(__file__).resolve().parent
 class HarborBoundaryTests(unittest.TestCase):
     def test_running_wave_starts_in_preparation(self):
         board = HarborBoard()
+        board.action("build", {})
         with patch("harbor.threading.Thread"):
             board.action("run", {})
         state = board.snapshot()
         self.assertEqual(state["phase"], "running")
         self.assertFalse(state["live"]["ready"])
+
+    def test_build_places_an_empty_tower_without_starting_servers(self):
+        board = HarborBoard()
+        before = board.snapshot()
+        self.assertFalse(before["tower_built"])
+        with patch("harbor.launch") as launch:
+            with self.assertRaises(ValueError):
+                board.action("run", {})
+            self.assertEqual(board.snapshot(), before)
+            with self.assertRaises(ValueError):
+                board.action("build", {"relay": "B"})
+            self.assertEqual(board.snapshot(), before)
+            board.action("build", {"relay": "A"})
+            built = board.snapshot()
+            self.assertTrue(built["tower_built"])
+            self.assertEqual(built["slots"], before["slots"])
+            self.assertIsNone(built["plan"])
+            self.assertIsNone(board.worker)
+            launch.assert_not_called()
+            with self.assertRaises(ValueError):
+                board.action("build", {})
+            with self.assertRaises(ValueError):
+                board.action("stage", {"clip": "replay", "relay": "A"})
+            self.assertEqual(board.snapshot(), built)
+
+    def test_retry_keeps_the_intro_tower_and_reset_removes_it(self):
+        board = HarborBoard()
+        board.action("build", {})
+        board.state.update(phase="error", error="test interruption")
+        board.action("retry", {})
+        self.assertTrue(board.snapshot()["tower_built"])
+        self.assertEqual(board.snapshot()["slots"], {"A": None, "B": None, "C": None})
+        board.action("reset", {})
+        self.assertFalse(board.snapshot()["tower_built"])
 
     def test_invalid_actions_and_placements_leave_the_plan_unchanged(self):
         board = HarborBoard()
@@ -40,6 +75,7 @@ class HarborBoundaryTests(unittest.TestCase):
             ("stage", {"clip": "replay", "relay": "unknown"}),
             ("stage", {"clip": "replay", "relay": "B"}),
             ("stage", {"clip": "camera", "relay": "A"}),
+            ("stage", {"clip": "replay", "relay": "A"}),
             ("stage", {"clip": [], "relay": "A"}),
             ("stage", {"clip": {}, "relay": "A"}),
             ("stage", {"clip": "replay", "relay": []}),
@@ -159,12 +195,15 @@ class HarborIntegrationTests(unittest.TestCase):
             return json.load(response)
 
     def finish_wave(self):
+        self.last_live = []
         state = self.request({"action": "run"})
         self.assertIn(state["phase"], {"running", "complete"})
         deadline = time.monotonic() + 60
         while state["phase"] not in {"complete", "error"} and time.monotonic() < deadline:
             time.sleep(0.1)
             state = self.request()
+            if state["phase"] == "running" and state["live"]["completed"]:
+                self.last_live.append(state)
         self.assertEqual(state["phase"], "complete", state)
         self.assertTrue(state["live"]["ready"])
         return state
@@ -172,29 +211,30 @@ class HarborIntegrationTests(unittest.TestCase):
     def test_placement_changes_real_delivery_and_retry_restores_the_same_workload(self):
         intro = self.request()
         self.assertEqual((intro["phase"], intro["wave"]), ("planning", 0))
+        self.assertFalse(intro["tower_built"])
         with self.assertRaises(urllib.error.HTTPError) as rejected:
-            self.request({"action": "stage", "clip": "unknown", "relay": "A"})
+            self.request({"action": "run"})
         self.assertEqual(rejected.exception.code, 400)
         rejected.exception.close()
         self.assertEqual(self.request(), intro)
 
-        first_play = self.finish_wave()
-        cold = first_play["result"]
-        self.assert_measured_routes(cold, 1, 1, 0, origin=1, hits=0)
-        self.assertEqual(cold["routes"][0]["path"], [{"node": "A", "status": "MISS"}])
-        with self.assertRaises(urllib.error.HTTPError) as rejected:
-            self.request({"action": "stage", "clip": "replay", "relay": "B"})
-        self.assertEqual(rejected.exception.code, 400)
-        rejected.exception.close()
-        self.assertEqual(self.request(), first_play)
-        restored = self.request({"action": "stage", "clip": "replay", "relay": "A"})
-        self.assertEqual(restored["slots"], intro["slots"])
-        self.assertEqual(restored["previous"], cold)
-        self.assertEqual(restored["plan"], {"clip": "replay", "relay": "A", "cost": 1, "replaces": None})
+        built = self.request({"action": "build", "relay": "A"})
+        self.assertTrue(built["tower_built"])
+        self.assertEqual(built["slots"], intro["slots"])
+        self.assertIsNone(built["plan"])
         intro = self.finish_wave()
         self.assertIsNone(intro["plan"])
-        self.assert_measured_routes(intro["result"], 1, 1, 1)
-        self.assertEqual(intro["result"]["routes"][0]["path"], [{"node": "A", "status": "HIT"}])
+        self.assert_measured_routes(intro["result"], 2, 2, 0, origin=1, hits=1)
+        self.assertEqual([route["path"] for route in intro["result"]["routes"]],
+                         [[{"node": "A", "status": "MISS"}], [{"node": "A", "status": "HIT"}]])
+        self.assertEqual(intro["result"]["slots"], {"A": "replay", "B": None, "C": None})
+        first = [state for state in self.last_live if state["live"]["completed"] == 1]
+        second = [state for state in self.last_live if state["live"]["completed"] == 2]
+        self.assertTrue(first, "The first measured request should remain visible while the wave runs.")
+        self.assertTrue(second, "The second measured request should remain visible before the debrief.")
+        self.assertEqual(first[0]["live"]["route"]["cache"], "MISS")
+        self.assertEqual(first[0]["slots"]["A"], "replay")
+        self.assertEqual(second[0]["live"]["route"]["cache"], "HIT")
         with self.assertRaises(urllib.error.HTTPError) as rejected:
             self.request({"action": "stage", "clip": "replay", "relay": "A"})
         self.assertEqual(rejected.exception.code, 400)
@@ -241,6 +281,7 @@ class HarborIntegrationTests(unittest.TestCase):
 
         reset = self.request({"action": "reset"})
         self.assertEqual((reset["wave"], reset["phase"]), (0, "planning"))
+        self.assertFalse(reset["tower_built"])
         self.assertEqual(reset["slots"], {"A": None, "B": None, "C": None})
         self.assertIsNone(reset["result"])
         self.assertIsNone(reset["previous"])

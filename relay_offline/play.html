@@ -34,8 +34,8 @@
     <div class="board-layout" id="board" data-intro="true">
       <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast" hidden>
         <section id="choose" aria-labelledby="action-title" hidden>
-          <h2 id="action-title" tabindex="-1">Choose a video to save</h2>
-          <p id="instruction">Pick a video, then choose a booth on the map.</p>
+          <h2 id="action-title" tabindex="-1">Pick a video to keep</h2>
+          <p id="instruction">Pick a video, then choose a tower on the map.</p>
           <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
           <p id="plan" class="plan" role="status" hidden></p>
           <div class="actions" id="dispatch-actions">
@@ -53,7 +53,7 @@
           <h2 id="result-title" tabindex="-1">Delivery result</h2>
           <ul id="audience-outcomes" class="audience-outcomes" aria-label="What each group saw"></ul>
           <p id="consequence"></p>
-          <p id="cdn-takeaway" hidden>The library holds the original and the nearby booths serve copies. Together they form a <strong>content delivery network (CDN)</strong>.</p>
+          <p id="cdn-takeaway" hidden>The library holds the original and the nearby towers serve copies. Together they form a <strong>content delivery network (CDN)</strong>.</p>
           <p id="comparison"></p>
           <div class="actions">
             <button type="button" id="next" class="primary">Next wave</button>
@@ -71,7 +71,7 @@
           <ul id="demand"></ul>
           <details class="rules">
             <summary>How the video travels</summary>
-            <p>The video library (origin server) holds the original. A nearby booth (edge server) can keep a saved copy (cache). Each audience tries the booths on its route in order. The map shows requests to real servers on this computer.</p>
+            <p>The video library (origin server) holds the original. A nearby tower (edge server) stores a copy (cache). Viewers try the towers on their route in order. The map shows requests to real servers on this computer.</p>
           </details>
         </section>
       </section>
@@ -91,9 +91,15 @@
           <section id="opening-dialogue" class="opening-dialogue" aria-labelledby="story-title">
             <div class="story-sender">Jo <span>Harbor stage</span></div>
             <h2 id="story-title">Dad missed Maya’s solo.</h2>
-            <p>“My sister sang onstage for the first time tonight. Dad was working the ferry. He’s at East Pier now. Can you help me get the replay to him?”</p>
-            <button type="button" class="primary" id="story-start" disabled>Test the replay with Jo</button>
+            <p>“Dad was working the ferry. He’s waiting at East Pier. Let’s set up a video tower so he can watch.”</p>
           </section>
+          <div class="tower-site" id="tower-site">
+            <div class="tower-pad" id="tower-pad">
+              <span>West Pier · Empty site</span>
+              <button type="button" class="primary" id="story-start" disabled>Build a tower here</button>
+            </div>
+            <img class="tower-art" src="/west-tower.webp" id="tower-art" width="240" height="360" alt="" hidden>
+          </div>
           <figure id="replay-still" class="replay-still" hidden>
             <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the festival stage beneath the harbor lights">
             <figcaption>Maya’s solo · Replay reached Jo</figcaption>
@@ -106,6 +112,16 @@
           </div>
           <p id="route-trace" class="route-trace" role="status" hidden></p>
         </div>
+        <section class="intro-trips" id="intro-trips" aria-labelledby="trips-title" hidden>
+          <div class="trips-heading">
+            <h2 id="trips-title">Same video, two plays</h2>
+            <p id="trip-total"></p>
+          </div>
+          <div class="trips-controls" role="group" aria-label="Show a recorded path on the map">
+            <button type="button" id="first-trip" aria-pressed="false"><strong>First play</strong><span id="first-trip-path"></span></button>
+            <button type="button" id="second-trip" aria-pressed="false"><strong>Second play</strong><span id="second-trip-path"></span></button>
+          </div>
+        </section>
         <div id="board-lesson">
           <aside class="learning-note" id="learning-note" aria-labelledby="learning-heading" hidden>
             <h2 id="learning-heading">Behind that move</h2>

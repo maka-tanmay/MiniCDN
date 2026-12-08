@@ -6,18 +6,18 @@ export const scenes = [
     title: 'The storm reaches East Pier',
     speaker: 'Luz · East Pier',
     message: 'Jo, your dad is here with me. He’s asking for Maya’s solo. Can you get it onto our screen?',
-    brief: 'The storm will take out the library and Central Tower. West Booth cleared the test copy to hold Amir’s full-stage video. Each booth has room for one video.',
+    brief: 'The storm will cut off the library and Central Tower. West Tower is holding Amir’s full-stage video. Each tower can save one video.',
     advance: 'Take the last call',
   },
   {
     title: 'One last showing',
     speaker: 'Amir · West Pier',
-    message: 'Central Tower is back. Now the wind’s knocking out our West Booth. Can you keep the replay going for both piers?',
-    brief: 'The library and West Booth will be out. Any copy that survived stays in place. You can save one more video before the next crowd presses play.',
+    message: 'Central Tower is back. Now the wind’s knocking out West Tower. Can you keep the replay going for both piers?',
+    brief: 'The library and West Tower will be out. Any copy that survived stays in place. You can save one more video before the next crowd presses play.',
   },
 ];
 
-export const locations = {A: 'West Booth', B: 'Central Tower', C: 'East Booth'};
+export const locations = {A: 'West Tower', B: 'Central Tower', C: 'East Tower'};
 
 export function outcomes(demand, routes) {
   return demand.map(group => {
@@ -31,5 +31,5 @@ export function pierReply(east, final) {
     return final ? 'Tell Maya I watched every second.' : 'It’s playing! Dad just waved at the screen.';
   }
   if (east.delivered) return 'Some screens got the solo. I can’t tell if your dad’s screen did.';
-  return final ? 'Dad’s screen stayed dark. Can you try a different booth?' : 'Dad’s screen stayed dark. The booth we could reach didn’t have the solo.';
+  return final ? 'Dad’s screen stayed dark. Can you try a different tower?' : 'Dad’s screen stayed dark. The tower we could reach didn’t have the solo.';
 }

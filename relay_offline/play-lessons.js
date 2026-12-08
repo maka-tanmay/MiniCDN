@@ -20,24 +20,24 @@ export function placementNote(plan) {
 }
 
 export function dashboardNote(action, state, selected) {
+  if (action === 'build') {
+    return note('You placed West Tower. Jo’s phone will ask it for the video first. Its shelf is empty.',
+      'Edge server', 'A computer near viewers that can store and serve copies.',
+      'Like opening a neighborhood pickup counter. It needs stock before it can fill orders locally.');
+  }
   if (action === 'pick') {
-    return note(`You picked ${clips[selected]}. Choose a booth to decide where its copy will go.`,
+    return note(`You picked ${clips[selected]}. Choose a tower to decide where its copy will go.`,
       'Cache', 'A place that holds copies close to the people who use them.',
       'Like a pickup counter that keeps popular orders ready.');
   }
-  if (action === 'stage') {
-    if (state.wave > 0) return placementNote(state.plan);
-    return note('You reserved the booth’s one spot for Maya’s video. The library sends the copy when you press play again.',
-      'Cache warming', 'Saving a copy before someone asks for it.',
-      'Like downloading a playlist before going on a flight.');
-  }
+  if (action === 'stage') return placementNote(state.plan);
   if (action === 'undo') {
-    return note('Your plan is gone. The videos already at the booths are still there.',
+    return note('Your plan is gone. The videos already at the towers are still there.',
       'Planning', 'Choosing a change before making it.',
       'Like emptying your basket before checking out.');
   }
   if (action === 'reset') {
-    return note('The story starts over with empty booths and the original video at the library.',
+    return note('The story starts over with an empty building site and the original video at the library.',
       'Reset', 'Returning a system to its starting state.',
       'Like setting up a board game again with every piece back in its box.');
   }
@@ -47,16 +47,16 @@ export function dashboardNote(action, state, selected) {
       'Like pausing an animated weather map while the weather outside keeps changing.');
   }
   if (action === 'retry') {
-    return note('The same crowd is waiting again, and the booths are back to the copies they started this scene with.',
+    return note('The same crowd is waiting again, and the towers are back to the copies they started this scene with.',
       'Controlled test', 'Keeping the setup the same so you can see what your new placement changes.',
       'Like testing two routes to school at the same time of day.');
   }
   if (state.wave === 2) {
-    return note('The next crowd uses different routes. Any video left at a booth that stayed up carries forward.',
-      'Preserved copies', 'A copy already stored at a working booth can serve a new request.',
+    return note('The next crowd uses different routes. Any video left at a tower that stayed up carries forward.',
+      'Preserved copies', 'A copy already stored at a working tower can serve a new request.',
       'Like leaving a spare charger at a friend’s place for your next visit.');
   }
-  return note('One tower is about to go down. Viewers can try the backup booth on their route.',
+  return note('One tower is about to go down. Viewers can try the backup tower on their route.',
     'Failover', 'Trying a backup when the first place cannot answer.',
     'Like taking a marked detour when your usual street closes.');
 }
@@ -65,29 +65,35 @@ export function deliveryNote(state) {
   const {result} = state;
   if (state.wave > 0) {
     if (result) {
-      return note(`${result.delivered} of ${result.total} requests got their video while the library was down. A reachable booth with the right copy could still help.`,
+      return note(`${result.delivered} of ${result.total} requests got their video while the library was down. A reachable tower with the right copy could still help.`,
         'Availability', 'Whether people can get what they requested.',
         'Like a closed shop whose pickup lockers can still hand out orders already inside.');
     }
-    return note(state.live.ready ? 'The storm has cut off the library and one booth. Requests are trying their listed routes.' :
-      'The booths are preparing your copy plan. The storm starts before the crowd’s requests go out.',
+    return note(state.live.ready ? 'The storm has cut off the library and one tower. Requests are trying their listed routes.' :
+      'The towers are preparing your copy plan. The storm starts before the crowd’s requests go out.',
     'Outage', 'A place or connection that people can normally use is unavailable.',
     'Like a road closure that makes one pickup counter unreachable.');
   }
-  if (!result && state.plan) return dashboardNote('stage', state);
-  if (!result) {
-    return note('Jo pressed play. The game has asked the nearby booth for Maya’s video.',
-      'Video request', 'A message asking a service to send a video.',
-      'Like placing an order at a pickup window.');
+  const route = result?.routes.at(-1) ?? state.live?.route;
+  if (route) return introTripNote(route, (result?.routes.length ?? state.live.completed) - 1);
+  return note('Jo’s phone asks West Tower for Maya’s video. The game will make two plays through the same tower.',
+    'Video request', 'A message asking a service to send a video.',
+    'Like placing an order at a pickup counter.');
+}
+
+export function introTripNote(route, index) {
+  if (route.cache === 'MISS') {
+    return note('West Tower was empty. It asked the library for the video, saved a copy, then sent the video to Jo.',
+      'Cache miss', 'The nearby tower did not have the requested video yet.',
+      'Like a pickup counter getting an item from the main shop the first time someone orders it.');
   }
-  if (result.hits) {
-    return note('The booth sent Jo its saved copy. Jo’s press of Play took zero trips to the library.',
-      'Cache hit', 'The place you asked already has a usable copy.',
-      'Like opening a downloaded song on a flight.');
+  if (route.cache === 'HIT') {
+    return note(index === 1 ? 'The same tower still had the saved copy. It played for Jo with no second trip to the library.' :
+      'West Tower had a saved copy and sent it to Jo.',
+    'Cache hit', 'The nearby tower can answer from a saved copy.',
+    'Like picking up an order already waiting at the counter.');
   }
-  return note('The booth was empty when Jo pressed play. It fetched one copy from the library, then Jo got the video.',
-    'Cache miss', 'The nearby place does not have the requested copy yet.',
-    'Like a pickup counter asking the kitchen to make an order it has not prepared.');
+  return traceNote(route, route.path.length);
 }
 
 export function traceNote(route, step, mode) {
@@ -111,11 +117,11 @@ export function traceNote(route, step, mode) {
   if (event.status === 'MISS' || event.status === 'origin unavailable') {
     return note(event.status === 'MISS' ? `${location} got the missing video from the library.` :
       `${location} had no copy and could not reach the library.`,
-    'Cache miss', 'The booth has no usable copy. The request can still succeed if another place has it.',
+    'Cache miss', 'The tower has no usable copy. The request can still succeed if another place has it.',
     'Like asking another branch when the closest library has no copy of a book.');
   }
   if (step < route.path.length) {
-    return note(`This try at ${location} failed. The trace shows another booth next.`,
+    return note(`This try at ${location} failed. The trace shows another tower next.`,
       'Failover', 'Using a backup after the first place fails.',
       'Like taking a detour after reaching a closed road.');
   }
