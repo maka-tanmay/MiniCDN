@@ -1,5 +1,5 @@
 import {recordHarbor} from './shift.js';
-import {clips, locations, outcomes} from './play-story.js';
+import {clips, locations, outcomes, viewerName} from './play-story.js';
 import {dashboardNote, deliveryNote, introTripNote, traceNote} from './play-lessons.js';
 import {flow, placementPreview} from './play-flow.js';
 
@@ -22,7 +22,6 @@ let resultSignature = '';
 let flowSignature = '';
 let motionPaused = false;
 let signalFlight;
-let joArrival;
 let signalSignature = '';
 const jo = byId('viewer-node');
 const joFrames = [...jo.querySelectorAll('.jo-frame')];
@@ -93,7 +92,6 @@ function updateMotion() {
   write('motion-toggle', reducedMotion.matches ? 'Reduced motion on' : off ? 'Resume motion' : 'Pause motion');
   if (off) {
     signalFlight?.cancel();
-    joArrival?.cancel();
     signal.hidden = true;
   }
 }
@@ -108,7 +106,6 @@ function poseJo(pose) {
 }
 
 function requestSource(route) {
-  if (state.wave === 0) return jo;
   return byId(route.viewer === 'Luz' ? 'east-pier' : 'west-pier');
 }
 
@@ -235,7 +232,7 @@ function showTrace(route, step) {
   const outcome = end && !route.served ? ' Delivery failed.' : '';
   const play = state.wave === 0 && ['running', 'awaiting_replay'].includes(state.phase) ?
     (state.live.completed === 1 ? 'First play. ' : 'Second play. ') : '';
-  write('route-trace', `${play}${route.viewer} · ${nameOf(route.clip)}. ${summary}${outcome}`);
+  write('route-trace', `${play}${viewerName(route.viewer)} · ${nameOf(route.clip)}. ${summary}${outcome}`);
   byId('route-prev').disabled = step <= 1;
   byId('step').disabled = end;
   drawRoute();
@@ -395,7 +392,7 @@ function renderResult() {
   byId('try-again').hidden = !pierReached;
   byId('routes').replaceChildren(...result.routes.map((route, index) => {
     const outcome = route.served ? `served by ${route.served}` : 'unavailable';
-    return new Option(`${index + 1}. ${route.viewer} · ${nameOf(route.clip)} · ${outcome}`, String(index));
+    return new Option(`${index + 1}. ${viewerName(route.viewer)} · ${nameOf(route.clip)} · ${outcome}`, String(index));
   }));
   if (result.routes.length) {
     const pierRequest = result.routes.findIndex(route => route.viewer === 'Luz');
@@ -432,8 +429,6 @@ function render(next) {
   const previous = state;
   const sameWave = state?.wave === next.wave;
   const priorPhase = state?.phase;
-  const wasOpening = sameWave && map.dataset.story === 'opening';
-  const previousJo = wasOpening && map.dataset.motion === 'on' ? jo.getBoundingClientRect() : null;
   state = next;
   if (!sameWave || !state.clips.some(clip => clip.id === selected)) selected = state.wave > 0 ? 'replay' : null;
   const planning = state.phase === 'planning';
@@ -454,12 +449,12 @@ function render(next) {
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
   poseJo(opening ? 'talking' : running ? 'waiting' : awaitingReplay ? 'celebrate' :
     complete ? (intro ? state.result.delivered : east?.total && east.delivered === east.total) ? 'celebrate' : 'worried' : 'listening');
-  byId('west-pier').hidden = intro;
-  byId('east-pier').hidden = intro;
+  write('dad-status', east?.total && east.delivered === east.total ? 'Watching Maya’s solo' :
+    east?.total && !east.delivered ? 'Video unavailable' : 'Waiting for the video');
+  byId('east-pier').dataset.watching = String(Boolean(east?.total && east.delivered === east.total));
   byId('opening-dialogue').hidden = !opening;
-  byId('tower-site').hidden = !intro;
   byId('tower-pad').hidden = !opening;
-  byId('tower-art').hidden = !intro || !state.tower_built;
+  byId('tower-art').hidden = !state.tower_built;
   byId('story-start').disabled = busy || !connected;
   byId('replay-still').hidden = !intro || !(complete ? state.result.delivered : awaitingReplay && state.live.delivered);
   write('wave-count', `Scene ${state.wave + 1} of ${state.wave_count}`);
@@ -508,14 +503,6 @@ function render(next) {
   showError(state.error || '');
   showStateLesson(previous);
   renderGuide();
-  if (previousJo && !opening) {
-    const position = jo.getBoundingClientRect();
-    joArrival = jo.animate([
-      {translate: `${previousJo.left - position.left}px ${previousJo.bottom - position.bottom}px`, scale: previousJo.width / position.width},
-      {translate: '0px 0px', scale: 1},
-    ], {duration: 520, easing: 'cubic-bezier(.16,.76,.24,1)'});
-    joArrival.onfinish = drawRoute;
-  }
   if (awaitingReplay && priorPhase === 'running') byId('viewer-action').focus();
   if ((complete || failed) && priorPhase === 'running') byId('flow-title').focus();
 }

@@ -48,8 +48,8 @@ function practice(state, route) {
   if (complete) {
     if (libraryTrip) return {title: 'The first play went to the library',
       summary: 'West Tower had to fetch the video before it could send it. Compare the second play to see what the saved copy changed.', path};
-    if (route?.cache === 'HIT') return {title: 'The second play stayed local',
-      summary: 'Jo watched again from the tower’s saved copy. Dad is still waiting across the harbor.', path};
+    if (route?.cache === 'HIT') return {title: 'Jo’s replay worked',
+      summary: 'West Tower sent its saved copy to Jo. Dad is still waiting at East Pier.', path};
     return {title: 'Review Jo’s two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
   }
   if (state.phase === 'running') {
@@ -59,7 +59,7 @@ function practice(state, route) {
   return state.tower_built ? {title: 'West Tower is ready', summary:
     'Jo’s phone will ask this tower first. Its shelf is empty.', path} :
     {title: 'Set up a tower near Jo', summary:
-      'Dad is at East Pier. Test the video with Jo first. The only copy is across the harbor in the library.', path};
+      'Dad is at East Pier. Test Maya’s video at West Pier with Jo first.', path};
 }
 
 function storm(state, selected) {

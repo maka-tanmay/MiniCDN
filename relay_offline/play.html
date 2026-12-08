@@ -29,10 +29,20 @@
   </header>
   <main id="dispatch" tabindex="-1">
     <div class="board-layout" id="board" data-intro="true">
+      <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
+        <div class="flow-text">
+          <h2 id="story-title">Dad missed Maya’s solo</h2>
+          <p>“Dad’s waiting on East Pier. Let’s test Maya’s video here at the festival first.”</p>
+        </div>
+      </section>
       <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
         <div class="flow-text" aria-live="polite">
           <h2 id="flow-title" tabindex="-1"></h2>
           <p id="flow-summary"></p>
+          <figure id="replay-still" class="replay-still" hidden>
+            <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the festival stage">
+            <figcaption>Playing on Jo’s screen</figcaption>
+          </figure>
         </div>
         <aside class="decision-preview" id="decision-preview" hidden role="status">
           <strong id="decision-title"></strong>
@@ -53,31 +63,27 @@
       </section>
       <p class="play-error" id="error" role="alert" hidden></p>
       <section class="network" aria-label="Harbor relay board">
-        <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Live harbor map">
+        <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Harbor map with Jo at West Pier and Dad at East Pier">
           <div class="harbor-weather" aria-hidden="true"><div class="harbor-rain"></div><div class="harbor-glow"></div></div>
           <canvas id="harbor-routes" class="route-canvas" aria-hidden="true"></canvas>
           <span id="signal" class="signal" aria-hidden="true" hidden></span>
-          <div class="viewer" id="viewer-node">
-            <div class="jo-sprite" aria-hidden="true"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
-            <span id="viewer-name">Jo</span>
+          <div class="pier west" id="west-pier">
+            <div class="viewer" id="viewer-node" aria-hidden="true">
+              <div class="jo-sprite"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
+            </div>
+            <div class="pier-marker"><strong>Jo</strong><span>West Pier · Festival</span></div>
           </div>
-          <div class="pier-marker west" id="west-pier" hidden>West Pier</div>
-          <div class="pier-marker east" id="east-pier" hidden>Dad · East Pier</div>
-          <section id="opening-dialogue" class="opening-dialogue" aria-labelledby="story-title">
-            <div class="story-sender">Jo</div>
-            <h2 id="story-title">Dad missed Maya’s solo.</h2>
-            <p>“My sister’s video is across the harbor. Can you help me get it to Dad?”</p>
-          </section>
+          <div class="pier east" id="east-pier">
+            <img class="dad-sprite" src="/dad.webp" width="160" height="240" alt="">
+            <div class="pier-marker"><strong>Dad</strong><span>East Pier</span><small id="dad-status">Waiting for the video</small></div>
+          </div>
+          <p id="harbor-water" class="harbor-water">Harbor</p>
           <div class="tower-site" id="tower-site">
             <div class="tower-pad" id="tower-pad">
               <button type="button" class="primary" id="story-start" disabled>Build a tower here</button>
             </div>
             <img class="tower-art" src="/west-tower.webp" id="tower-art" width="240" height="360" alt="" hidden>
           </div>
-          <figure id="replay-still" class="replay-still" hidden>
-            <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the festival stage beneath the harbor lights">
-            <figcaption>Maya’s solo · Replay reached Jo</figcaption>
-          </figure>
           <div class="origin-node" id="origin-node"><strong id="origin-label">Video library</strong><small id="origin">Original video</small></div>
           <div class="relay-slots">
             <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong></button>

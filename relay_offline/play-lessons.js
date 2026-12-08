@@ -1,4 +1,4 @@
-import {clips, locations} from './play-story.js';
+import {clips, locations, viewerName} from './play-story.js';
 
 const note = (plain, term, definition, example) => ({plain, term, definition, example});
 
@@ -103,7 +103,7 @@ export function introTripNote(route, index) {
 
 export function traceNote(route, step, mode) {
   if (mode === 'pick') {
-    return note(`You chose one of the recorded trips for ${route.viewer}.`,
+    return note(`You chose one of the recorded trips for ${viewerName(route.viewer)}.`,
       'Request trace', 'The places a single request tried and what happened at each stop.',
       'Like opening a package’s tracking history.');
   }
