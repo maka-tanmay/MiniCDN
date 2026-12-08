@@ -178,17 +178,27 @@ class HarborIntegrationTests(unittest.TestCase):
         rejected.exception.close()
         self.assertEqual(self.request(), intro)
 
-        cold = self.finish_wave()["result"]
+        first_play = self.finish_wave()
+        cold = first_play["result"]
         self.assert_measured_routes(cold, 1, 1, 0, origin=1, hits=0)
         self.assertEqual(cold["routes"][0]["path"], [{"node": "A", "status": "MISS"}])
-        restored = self.request({"action": "retry"})
+        with self.assertRaises(urllib.error.HTTPError) as rejected:
+            self.request({"action": "stage", "clip": "replay", "relay": "B"})
+        self.assertEqual(rejected.exception.code, 400)
+        rejected.exception.close()
+        self.assertEqual(self.request(), first_play)
+        restored = self.request({"action": "stage", "clip": "replay", "relay": "A"})
         self.assertEqual(restored["slots"], intro["slots"])
         self.assertEqual(restored["previous"], cold)
-        self.request({"action": "stage", "clip": "replay", "relay": "A"})
+        self.assertEqual(restored["plan"], {"clip": "replay", "relay": "A", "cost": 1, "replaces": None})
         intro = self.finish_wave()
         self.assertIsNone(intro["plan"])
         self.assert_measured_routes(intro["result"], 1, 1, 1)
         self.assertEqual(intro["result"]["routes"][0]["path"], [{"node": "A", "status": "HIT"}])
+        with self.assertRaises(urllib.error.HTTPError) as rejected:
+            self.request({"action": "stage", "clip": "replay", "relay": "A"})
+        self.assertEqual(rejected.exception.code, 400)
+        rejected.exception.close()
 
         original = self.request({"action": "next"})
         self.assertEqual(original["wave"], 1)

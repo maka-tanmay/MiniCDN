@@ -10,14 +10,14 @@
   <script type="module" src="/play.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#dispatch-controls">Skip to dispatch controls</a>
+  <a class="skip-link" href="#dispatch">Skip to Harbor Dispatch</a>
   <header class="shift-header">
     <a class="shift-brand" href="/play"><span aria-hidden="true"></span>Relay City</a>
     <nav class="shift-nav" aria-label="Relay City sections">
       <a href="/play" aria-current="page">Play</a><a href="/">Campaign</a><a href="/chaos">Chaos lab</a><a href="/dispatch">Dispatch log</a>
     </nav>
   </header>
-  <main>
+  <main id="dispatch" tabindex="-1">
     <header class="title">
       <h1 id="game-title">Harbor Dispatch</h1>
       <span id="wave-count">Connecting…</span>
@@ -26,9 +26,9 @@
       <h2 id="wave-title">Preparing the harbor</h2>
       <p id="goal">Connect to the local relays to begin.</p>
     </div>
-    <div class="board-layout">
-      <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast">
-        <section id="choose" aria-labelledby="action-title">
+    <div class="board-layout" id="board" data-intro="true">
+      <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast" hidden>
+        <section id="choose" aria-labelledby="action-title" hidden>
           <h2 id="action-title" tabindex="-1">Choose a clip</h2>
           <p id="instruction">Select a clip, then tap a relay slot on the map.</p>
           <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
@@ -63,15 +63,18 @@
       <section class="network" aria-label="Harbor relay board">
         <div class="harbor" id="harbor" role="group" aria-label="Live harbor map and relay slots">
           <canvas id="harbor-routes" class="route-canvas" aria-hidden="true"></canvas>
-          <div class="map-top"><span id="map-hint">Choose a clip first</span><span id="wave-live" hidden></span></div>
-          <div class="viewer" id="viewer-node" aria-hidden="true"><span id="viewer-name">Jo</span></div>
-          <div class="origin-node" id="origin-node"><strong>Origin archive</strong><small id="origin">Online</small></div>
-          <div class="relay-slots">
-            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
-            <button type="button" class="relay b" data-relay="B" disabled><span>Relay B</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
-            <button type="button" class="relay c" data-relay="C" disabled><span>Relay C</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+          <div class="map-top"><span id="map-hint" hidden>Choose a clip first</span><span id="wave-live" hidden></span></div>
+          <div class="viewer" id="viewer-node">
+            <span id="viewer-name">Jo</span>
+            <button type="button" class="primary viewer-action" id="viewer-action" hidden disabled>Play the video</button>
           </div>
-          <p id="route-trace" class="route-trace" role="status"></p>
+          <div class="origin-node" id="origin-node"><strong id="origin-label">Video library</strong><small id="origin">Original video</small></div>
+          <div class="relay-slots">
+            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><small class="health">Local cache</small></button>
+            <button type="button" class="relay b" data-relay="B" hidden disabled><span>Relay B</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+            <button type="button" class="relay c" data-relay="C" hidden disabled><span>Relay C</span><strong class="slot">Empty slot</strong><small class="health">Online</small></button>
+          </div>
+          <p id="route-trace" class="route-trace" role="status" hidden></p>
         </div>
         <section id="routes-panel" aria-labelledby="routes-title" hidden>
           <div class="route-heading">
@@ -88,7 +91,7 @@
         </section>
       </section>
     </div>
-    <button type="button" id="reset" class="reset" disabled>Restart dispatch</button>
+    <button type="button" id="reset" class="reset" hidden disabled>Restart dispatch</button>
     <noscript><p>Enable JavaScript to play Harbor Dispatch.</p></noscript>
   </main>
 </body>

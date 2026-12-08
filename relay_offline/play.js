@@ -29,6 +29,7 @@ function nameOf(id) {
 function showError(message) {
   write('error', message);
   byId('error').hidden = !message;
+  byId('dispatch-controls').hidden = state?.wave === 0 && state.phase !== 'error' && !message;
 }
 
 function point(element) {
@@ -149,29 +150,42 @@ function renderChoices(planning) {
 
 function renderBoard(planning, running, preparing) {
   const live = state.live;
+  const intro = state.wave === 0;
+  const copyAvailable = intro && state.phase === 'complete' && !state.result.hits;
   for (const button of relayButtons) {
     const relay = button.dataset.relay;
     const offline = state.fault.relay === relay;
     const planned = state.plan?.relay === relay && planning;
     const eligible = state.legal.includes(relay);
-    button.hidden = state.wave === 0 && !eligible;
-    button.disabled = !planning || !selected || !eligible || busy || !connected;
+    button.hidden = intro && !eligible;
+    button.disabled = !eligible || busy || !connected || (intro ? !copyAvailable : !planning || !selected);
     button.dataset.offline = String(offline);
     button.dataset.planned = String(planned);
-    button.dataset.eligible = String(planning && Boolean(selected) && eligible);
+    button.dataset.eligible = String(eligible && (intro ? copyAvailable : planning && Boolean(selected)));
     const clip = nameOf(planned ? state.plan.clip : state.slots[relay]);
     const status = offline ? (live?.ready ? 'Offline' : 'Out this wave') : planned ? 'Queued' : clip ? 'Copy ready' : 'Online';
-    button.querySelector('.slot').textContent = clip || 'Empty slot';
-    button.querySelector('.health').textContent = status;
-    button.setAttribute('aria-label', `Relay ${relay}, ${clip || 'empty slot'}, ${status}`);
+    const showCopyAction = copyAvailable && eligible;
+    const slot = showCopyAction ? 'Save a copy here' : intro ? clip ? 'Festival video' : 'No copy yet' : clip || 'Empty slot';
+    const health = intro ? showCopyAction ? 'For the next play' : planned ? 'Copy queued' : clip ? 'Copy in cache' : 'Local cache' : status;
+    button.querySelector('.slot').textContent = slot;
+    button.querySelector('.health').textContent = health;
+    button.setAttribute('aria-label', `Relay ${relay}, ${slot}, ${health}`);
   }
   const originOffline = state.fault.origin && Boolean(live?.ready);
   byId('origin-node').dataset.offline = String(originOffline);
-  write('origin', originOffline ? 'Offline' : state.fault.origin ? 'Out this wave' : 'Online');
+  write('origin-label', intro ? 'Video library' : 'Origin archive');
+  write('origin', intro ? 'Original video' : originOffline ? 'Offline' : state.fault.origin ? 'Out this wave' : 'Online');
   write('map-hint', preparing ? 'Preparing the relays' : running ? 'Wave in motion' : planning ?
     selected ? 'Choose a highlighted relay' : 'Choose a clip first' : 'Recorded route');
-  byId('wave-live').hidden = !running || preparing;
-  if (running && !preparing) write('wave-live', `${live.completed} of ${live.total} handled`);
+  byId('map-hint').hidden = intro;
+  byId('wave-live').hidden = intro || !running || preparing;
+  if (!intro && running && !preparing) write('wave-live', `${live.completed} of ${live.total} handled`);
+  const action = byId('viewer-action');
+  const warm = intro && state.plan;
+  const readyForStorm = intro && state.phase === 'complete' && state.result.hits;
+  action.hidden = !intro || (!planning && !readyForStorm);
+  action.disabled = busy || !connected;
+  write('viewer-action', readyForStorm ? 'Face the storm' : warm ? 'Play again' : 'Play the video');
 }
 
 function renderDemand() {
@@ -210,11 +224,7 @@ function renderResult() {
     group.append(key, count);
     return group;
   }));
-  if (state.wave === 0) {
-    write('consequence', result.hits ? 'Jo got the replay from the copy on Relay A.' : 'Relay A needed the origin. Try making a copy before sending Jo again.');
-  } else {
-    write('consequence', 'The origin was offline. A viewer could get a clip only from a reachable relay with a copy.');
-  }
+  write('consequence', 'The origin was offline. A viewer could get a clip only from a reachable relay with a copy.');
   const previous = state.previous;
   byId('comparison').hidden = !previous;
   if (previous) {
@@ -243,16 +253,20 @@ function render(next) {
   const preparing = running && !state.live?.ready;
   const complete = state.phase === 'complete';
   const failed = state.phase === 'error';
+  const intro = state.wave === 0;
+  byId('board').dataset.intro = String(intro);
   map.dataset.phase = state.phase;
   write('wave-title', state.title);
   write('goal', state.goal);
+  byId('goal').hidden = intro;
   write('wave-count', `Wave ${state.wave + 1} of ${state.wave_count}`);
   renderChoices(planning);
   renderBoard(planning, running, preparing);
   renderDemand();
-  byId('choose').hidden = !planning && !running;
-  byId('review').hidden = !complete;
-  byId('routes-panel').hidden = !complete;
+  byId('choose').hidden = intro || (!planning && !running);
+  byId('review').hidden = intro || !complete;
+  byId('routes-panel').hidden = intro || !complete;
+  byId('demand').parentElement.hidden = intro;
   byId('recover').hidden = !failed;
   byId('clips').hidden = running;
   byId('clips').dataset.primary = String(planning && !selected && !state.plan);
@@ -273,7 +287,15 @@ function render(next) {
     const cost = plan.cost ? '1 origin request to prepare.' : 'Already cached. No prep request.';
     write('plan', `${verb} ${clip} on Relay ${plan.relay}.${replace} ${cost}`);
   }
-  if (complete) renderResult();
+  byId('route-trace').hidden = intro && planning && !state.plan;
+  if (complete) {
+    renderResult();
+    if (intro) {
+      write('route-trace', state.result.hits
+        ? 'Jo got the video from Relay A’s saved copy. The library handled 0 requests on this play. That’s a cache hit.'
+        : 'Relay A had no copy when Jo pressed play. It fetched the video from the library, then passed it to Jo. That’s a cache miss.');
+    }
+  }
   else {
     resultSignature = '';
     stopPlayback();
@@ -281,12 +303,19 @@ function render(next) {
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       write('viewer-name', state.demand[0]?.viewer ?? 'Jo');
-      write('route-trace', planning ? 'Viewer requests will appear here.' : failed ? 'This wave stopped.' : 'Waiting for the first measured request…');
+      const message = failed ? 'The video request stopped.' : intro
+        ? planning ? 'Relay A will save a copy before Jo plays again.' : 'Jo is waiting for the video…'
+        : planning ? 'Viewer requests will appear here.' : 'Waiting for the first measured request…';
+      write('route-trace', message);
     }
   }
   for (const id of ['retry', 'next', 'recover', 'reset']) byId(id).disabled = busy || running || !connected;
+  byId('reset').hidden = intro && planning && !state.plan && !state.previous;
   showError(state.error || '');
-  if (complete && priorPhase === 'running') byId('result-title').focus({preventScroll: true});
+  if (complete && priorPhase === 'running') {
+    const nextControl = intro ? state.result.hits ? byId('viewer-action') : relayButtons[0] : byId('result-title');
+    nextControl.focus({preventScroll: true});
+  }
 }
 
 async function request(payload) {
@@ -332,8 +361,13 @@ async function act(action, details = {}) {
     const next = await request({action, ...details});
     busy = false;
     render(next);
-    if (['next', 'retry', 'reset'].includes(action)) byId('action-title').focus({preventScroll: true});
-    if (action === 'stage') relayButtons.find(button => button.dataset.relay === details.relay)?.focus({preventScroll: true});
+    if (['next', 'retry', 'reset'].includes(action)) {
+      byId(next.wave === 0 ? 'viewer-action' : 'action-title').focus({preventScroll: true});
+    }
+    if (action === 'stage') {
+      const nextControl = next.wave === 0 ? byId('viewer-action') : relayButtons.find(button => button.dataset.relay === details.relay);
+      nextControl?.focus({preventScroll: true});
+    }
   } catch (error) {
     busy = false;
     render(state);
@@ -349,7 +383,11 @@ tray.addEventListener('click', event => {
   selected = button.dataset.clip;
   render(state);
 });
-for (const button of relayButtons) button.addEventListener('click', () => act('stage', {clip: selected, relay: button.dataset.relay}));
+for (const button of relayButtons) button.addEventListener('click', () => {
+  const clip = state.wave === 0 ? state.clips[0].id : selected;
+  act('stage', {clip, relay: button.dataset.relay});
+});
+byId('viewer-action').addEventListener('click', () => act(state.phase === 'complete' ? 'next' : 'run'));
 for (const [id, action] of [['send', 'run'], ['undo', 'undo'], ['retry', 'retry'], ['recover', 'retry'], ['next', 'next'], ['reset', 'reset']]) {
   byId(id).addEventListener('click', () => act(action));
 }

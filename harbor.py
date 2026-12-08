@@ -12,7 +12,7 @@ from chaos import free_port, launch, read
 
 CLIPS = [{"id": "replay", "name": "Encore"}, {"id": "camera", "name": "Stage camera"}]
 WAVES = [
-    {"title": "Open the replay", "goal": "Stage the encore on Relay A before Jo presses play.",
+    {"title": "Get the festival video to Jo", "goal": "Jo is watching from the harbor.",
      "legal": ["A"], "fault": {"relay": None, "origin": False},
      "demand": [{"id": "harbor-replay", "clip": "replay", "viewer": "Jo", "region": "Harbor", "count": 1, "path": ["A"]}]},
     {"title": "The first storm", "goal": "Relay B and the archive will go offline. One copy can reach only the viewers whose backup can find it.",
@@ -68,11 +68,14 @@ class HarborBoard:
             elif action == "next" and phase == "complete" and wave < len(WAVES) - 1:
                 slots = {"A": "camera", "B": None, "C": None} if wave == 0 else self.state["result"]["slots"]
                 self.reset(wave + 1, slots)
-            elif action == "stage" and phase == "planning":
+            elif action == "stage" and (phase == "planning" or (
+                    wave == 0 and phase == "complete" and not self.state["result"]["hits"])):
                 relay, clip = data.get("relay"), data.get("clip")
                 if (not isinstance(relay, str) or not isinstance(clip, str)
                         or relay not in self.state["legal"] or clip not in {item["id"] for item in self.state["clips"]}):
                     raise ValueError("Choose a listed clip and an available relay.")
+                if phase == "complete":
+                    self.reset(wave, self.initial_slots, self.state["result"])
                 existing = self.initial_slots[relay]
                 self.state["plan"] = {"relay": relay, "clip": clip, "cost": int(existing != clip),
                                       "replaces": existing if existing != clip else None}

@@ -122,6 +122,28 @@ a { color: var(--mint); }
   filter: drop-shadow(0 3px 4px #071119);
 }
 .viewer span { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); background: #102329f2; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+.board-layout[data-intro="true"] { grid-template-columns: minmax(0, 1fr); }
+.board-layout[data-intro="true"] .network { grid-row: 1; }
+.board-layout[data-intro="true"] .harbor { min-height: clamp(440px, 48vw, 560px); }
+.board-layout[data-intro="true"] .viewer { left: 9%; top: 54%; }
+.board-layout[data-intro="true"] .relay.a { left: 34%; top: 30%; max-width: 175px; min-width: 136px; }
+.board-layout[data-intro="true"] .relay:disabled { opacity: 1; }
+.board-layout[data-intro="true"] .relay.a[data-eligible="true"] { background: var(--mint); border-color: var(--mint); color: #101a20; }
+.board-layout[data-intro="true"] .relay.a[data-eligible="true"] :is(.slot, .health) { color: #14251e; }
+.board-layout[data-intro="true"] .relay.a[data-eligible="true"]:hover:enabled { background: #daf9d9; }
+.board-layout[data-intro="true"] .origin-node { right: 12%; }
+.board-layout[data-intro="true"] .harbor[data-phase="complete"] .route-canvas { animation: show-route 320ms ease-out both; }
+@keyframes show-route { from { opacity: .15; } }
+.viewer-action {
+  position: absolute;
+  left: calc(100% + 10px);
+  bottom: 1px;
+  min-width: 145px;
+  padding: 10px 14px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px #061518ba;
+}
+.viewer:has(.viewer-action:not([hidden])) { z-index: 4; }
 .route-trace {
   position: absolute;
   z-index: 4;
@@ -208,6 +230,12 @@ select#routes { display: block; width: 100%; padding: 8px 10px; background: #182
   #routes-panel { padding-top: 12px; }
   .demand-item { font-size: 12px; }
   .route-heading h2 { flex-basis: 100%; font-size: 15px; }
+  .board-layout[data-intro="true"] .harbor { min-height: 382px; }
+  .board-layout[data-intro="true"] .viewer { left: 9%; top: 51%; }
+  .board-layout[data-intro="true"] .relay.a { left: 10%; top: 22%; }
+  .board-layout[data-intro="true"] .origin-node { right: 9%; }
+  .board-layout[data-intro="true"] .route-trace { font-size: 13px; }
+  .viewer-action { min-width: 132px; font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
