@@ -38,6 +38,8 @@ CANDIDATES = [key for key in client.KEYS if client.rank_edges(key, client.EDGES)
 ASSETS = {
     "/": "index.html", "/game.js": "game.js", "/game.css": "game.css",
     "/play": "play.html", "/play.js": "play.js", "/play.css": "play.css",
+    "/play-story.js": "play-story.js", "/play-motion.css": "play-motion.css",
+    "/maya-solo.webp": "maya-solo.webp", "/jo-poses.webp": "jo-poses.webp",
     "/chaos": "chaos.html", "/chaos.js": "chaos.js", "/chaos.css": "chaos.css",
     "/dispatch": "dispatch.html", "/dispatch.js": "dispatch.js", "/dispatch.css": "dispatch.css",
     "/shift.js": "shift.js", "/shift.css": "shift.css",

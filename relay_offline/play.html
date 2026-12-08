@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#101a20">
   <title>Harbor Dispatch · Relay City</title>
   <link rel="stylesheet" href="/play.css">
+  <link rel="stylesheet" href="/play-motion.css">
   <link rel="stylesheet" href="/shift.css">
   <script type="module" src="/play.js"></script>
 </head>
@@ -24,50 +25,77 @@
     </header>
     <div class="wave-brief">
       <h2 id="wave-title">Preparing the harbor</h2>
-      <p id="goal">Connect to the local relays to begin.</p>
+      <p id="goal">The harbor is opening for festival night.</p>
+      <aside class="mission-call" id="mission-call" hidden aria-labelledby="mission-speaker">
+        <strong id="mission-speaker"></strong>
+        <p id="mission-message"></p>
+      </aside>
     </div>
     <div class="board-layout" id="board" data-intro="true">
       <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast" hidden>
         <section id="choose" aria-labelledby="action-title" hidden>
-          <h2 id="action-title" tabindex="-1">Choose a clip</h2>
-          <p id="instruction">Select a clip, then tap a relay slot on the map.</p>
+          <h2 id="action-title" tabindex="-1">Choose a video to save</h2>
+          <p id="instruction">Pick a video, then choose a booth on the map.</p>
           <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
           <p id="plan" class="plan" role="status" hidden></p>
           <div class="actions">
-            <button type="button" id="send" disabled>Send wave</button>
+            <button type="button" id="send" disabled>Press play for the crowd</button>
             <button type="button" id="undo" hidden>Undo plan</button>
           </div>
         </section>
         <p id="error" role="alert" hidden></p>
         <button type="button" id="recover" hidden>Try this wave again</button>
         <section id="review" aria-labelledby="result-title" hidden>
+          <div class="pier-reply" id="pier-message" tabindex="-1">
+            <strong id="reply-speaker"></strong>
+            <p id="pier-reply"></p>
+          </div>
           <h2 id="result-title" tabindex="-1">Delivery result</h2>
-          <dl id="scores"></dl>
+          <ul id="audience-outcomes" class="audience-outcomes" aria-label="What each group saw"></ul>
           <p id="consequence"></p>
           <p id="comparison"></p>
           <div class="actions">
             <button type="button" id="next" class="primary">Next wave</button>
-            <button type="button" id="retry">Retry same wave</button>
+            <button type="button" id="retry">Try another placement</button>
             <a id="log" class="primary" href="/dispatch" hidden>Open Dispatch log</a>
           </div>
+          <details class="rules">
+            <summary>Delivery measurements</summary>
+            <dl id="scores"></dl>
+          </details>
         </section>
         <section class="demand" aria-labelledby="demand-title">
-          <h2 id="demand-title">Incoming requests</h2>
+          <h2 id="demand-title">Who’s waiting to watch</h2>
           <ul id="demand"></ul>
           <details class="rules">
-            <summary>About these routes</summary>
-            <p>Each group tries the shown relays in order. Each relay holds one copy in Harbor Dispatch. A wave uses real local servers and requests.</p>
+            <summary>How the video travels</summary>
+            <p>A booth (relay) can hold a saved copy (cache). The video library (origin) holds the original. Each audience tries the shown booths in order. These trips come from requests to real servers on this computer.</p>
           </details>
         </section>
       </section>
       <section class="network" aria-label="Harbor relay board">
-        <div class="harbor" id="harbor" role="group" aria-label="Live harbor map and relay slots">
+        <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Live harbor map">
+          <div class="harbor-weather" aria-hidden="true"><div class="harbor-rain"></div><div class="harbor-glow"></div></div>
           <canvas id="harbor-routes" class="route-canvas" aria-hidden="true"></canvas>
+          <span id="signal" class="signal" aria-hidden="true" hidden></span>
           <div class="map-top"><span id="map-hint" hidden>Choose a clip first</span><span id="wave-live" hidden></span></div>
           <div class="viewer" id="viewer-node">
+            <div class="jo-sprite" aria-hidden="true"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
             <span id="viewer-name">Jo</span>
             <button type="button" class="primary viewer-action" id="viewer-action" hidden disabled>Play the video</button>
           </div>
+          <div class="pier-marker west" id="west-pier" hidden>West Pier</div>
+          <div class="pier-marker east" id="east-pier" hidden>East Pier</div>
+          <section id="opening-dialogue" class="opening-dialogue" aria-labelledby="story-title">
+            <div class="story-sender">Jo <span>Harbor stage</span></div>
+            <h2 id="story-title">Dad missed Maya’s solo.</h2>
+            <p>“My sister sang onstage for the first time tonight. Dad was working the ferry. He’s at East Pier now. Can you help me get the replay to him?”</p>
+            <button type="button" class="primary" id="story-start" disabled>Test the replay with Jo</button>
+          </section>
+          <figure id="replay-still" class="replay-still" hidden>
+            <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the festival stage beneath the harbor lights">
+            <figcaption>Maya’s solo · Replay reached Jo</figcaption>
+          </figure>
           <div class="origin-node" id="origin-node"><strong id="origin-label">Video library</strong><small id="origin">Original video</small></div>
           <div class="relay-slots">
             <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><small class="health">Local cache</small></button>
@@ -91,7 +119,10 @@
         </section>
       </section>
     </div>
-    <button type="button" id="reset" class="reset" hidden disabled>Restart dispatch</button>
+    <footer class="play-options">
+      <button type="button" id="motion-toggle" class="reset" aria-pressed="false">Pause motion</button>
+      <button type="button" id="reset" class="reset" hidden disabled>Restart story</button>
+    </footer>
     <noscript><p>Enable JavaScript to play Harbor Dispatch.</p></noscript>
   </main>
 </body>

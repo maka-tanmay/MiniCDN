@@ -1,0 +1,175 @@
+/* Weather stays behind the routes and controls. Jo's body moves inside a fixed target. */
+.harbor-weather {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.harbor-rain, .harbor-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.harbor-rain {
+  opacity: .22;
+  transition: opacity 430ms cubic-bezier(.16,.76,.24,1);
+}
+.harbor-rain::before, .harbor-rain::after {
+  content: "";
+  position: absolute;
+  inset: -160px -60px;
+  background-image: linear-gradient(164deg, transparent 48.8%, #c3e6ee70 49.5%, transparent 50.2%);
+  background-size: 87px 145px;
+  animation: harbor-rain-near 3.8s linear infinite;
+}
+.harbor-rain::after {
+  opacity: .45;
+  background-size: 131px 190px;
+  animation: harbor-rain-far 5.2s linear infinite;
+}
+.harbor-glow {
+  opacity: .13;
+  background: linear-gradient(130deg, #f8c57536, transparent 65%);
+  animation: harbor-daylight 9s ease-in-out infinite alternate;
+  transition: opacity 1.6s ease-out;
+}
+#harbor[data-weather="warning"] .harbor-rain { opacity: .43; }
+#harbor[data-weather="warning"] .harbor-rain::before { animation-duration: 2.8s; }
+#harbor[data-weather="warning"] .harbor-rain::after { animation-duration: 4.1s; }
+#harbor[data-weather="warning"] .harbor-glow { opacity: .09; }
+#harbor[data-weather="squall"] .harbor-rain { opacity: .76; }
+#harbor[data-weather="squall"] .harbor-rain::before { animation-duration: 1.6s; }
+#harbor[data-weather="squall"] .harbor-rain::after { animation-duration: 2.6s; }
+#harbor[data-weather="squall"] .harbor-glow { opacity: .025; }
+#harbor[data-weather="clearing"] .harbor-rain { opacity: .04; }
+#harbor[data-weather="clearing"] .harbor-glow { opacity: .35; }
+@keyframes harbor-rain-near {
+  from { transform: translate3d(0, -145px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes harbor-rain-far {
+  from { transform: translate3d(0, -190px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes harbor-daylight {
+  from { transform: translate3d(-1.5%, 0, 0); }
+  to { transform: translate3d(1.5%, -1%, 0); }
+}
+
+/* Crossfade Jo's illustrated poses inside a fixed target for his label and actions. */
+#viewer-node.viewer { background: none; }
+#viewer-node .jo-sprite {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border-radius: 0;
+  transform: none;
+  transform-origin: 50% 93%;
+  pointer-events: none;
+  animation: jo-breathe 4.6s ease-in-out infinite;
+}
+.jo-frame {
+  position: absolute;
+  inset: auto -8% 0;
+  aspect-ratio: 1;
+  background: url('/jo-poses.webp') 100% 100% / 200% 200% no-repeat;
+  opacity: 0;
+  transition: opacity 170ms cubic-bezier(.22,.7,.25,1);
+}
+.jo-frame.is-current { opacity: 1; }
+#viewer-node .jo-sprite::before {
+  content: "";
+  position: absolute;
+  bottom: 3%;
+  left: 21%;
+  width: 58%;
+  height: 8%;
+  background: radial-gradient(ellipse, #071017b0, transparent 70%);
+  pointer-events: none;
+}
+.jo-frame[data-pose="talking"] { background-position: 0 0; }
+.jo-frame[data-pose="waiting"], .jo-frame[data-pose="worried"] { background-position: 100% 0; }
+.jo-frame[data-pose="celebrate"] { background-position: 0 100%; }
+#viewer-node[data-jo="talking"] .jo-sprite { animation: jo-talk 2.6s ease-in-out infinite; }
+#viewer-node[data-jo="waiting"] .jo-sprite { animation: jo-wait 5.8s ease-in-out infinite; }
+#viewer-node[data-jo="celebrate"] .jo-sprite { animation: jo-celebrate 1.05s cubic-bezier(.22,.7,.25,1) both; }
+#viewer-node[data-jo="worried"] .jo-sprite { animation: jo-worried 4.7s ease-in-out infinite; }
+#viewer-node[data-jo="listening"] .jo-sprite { animation: jo-listen 5.1s ease-in-out infinite; }
+@keyframes jo-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  48% { transform: translateY(-1px) scale(1.006, 1.02); }
+}
+@keyframes jo-talk {
+  0%, 22%, 62%, 100% { transform: translateY(0) rotate(0) scale(1, 1); }
+  12% { transform: translateY(-1px) rotate(-1.5deg) scale(1.008, .998); }
+  38% { transform: translateY(0) rotate(.9deg) scale(.989, 1.008); }
+  48% { transform: translateY(-1px) rotate(.2deg) scale(1.004, 1.01); }
+}
+@keyframes jo-wait {
+  0%, 18%, 100% { transform: translateX(0) rotate(0) scaleX(1); }
+  30%, 43% { transform: translateX(-2px) rotate(-3deg) scaleX(.95); }
+  58%, 70% { transform: translateX(2px) rotate(2deg) scaleX(.98); }
+  82% { transform: translateX(0) translateY(-2px) rotate(0) scaleX(1); }
+}
+@keyframes jo-celebrate {
+  0%, 100% { transform: translateY(0) rotate(0) scale(1, 1); }
+  16% { transform: translateY(1px) rotate(-1deg) scale(1.01, .98); }
+  40% { transform: translateY(-2px) rotate(1.9deg) scale(.995, 1.01); }
+  68% { transform: translateY(-1px) rotate(.8deg) scale(1, 1.005); }
+}
+@keyframes jo-worried {
+  0%, 22%, 100% { transform: translateY(2px) rotate(-3deg) scale(1.01, .96); }
+  36%, 46% { transform: translateX(-2px) translateY(1px) rotate(-5deg) scale(.94, .98); }
+  60%, 70% { transform: translateX(2px) translateY(2px) rotate(3deg) scale(.98, .96); }
+  84% { transform: translateY(0) rotate(-1deg) scale(1, 1); }
+}
+@keyframes jo-listen {
+  0%, 18%, 100% { transform: rotate(0) scale(1, 1); }
+  32%, 55% { transform: translateY(-1px) rotate(-4deg) scale(.96, 1.02); }
+  68% { transform: translateY(1px) rotate(-1deg) scale(1.02, .98); }
+  80% { transform: translateY(-1px) rotate(-3deg) scale(.98, 1.015); }
+}
+
+.origin-node::before, .relay::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mint, #bcf2c4);
+  opacity: .85;
+  pointer-events: none;
+  animation: harbor-signal 5s ease-in-out infinite;
+}
+.origin-node[data-offline="true"]::before, .relay[data-offline="true"]::before {
+  background: #ff9b82;
+  border-radius: 1px;
+  opacity: .95;
+  animation: none;
+}
+.relay[data-planned="true"]:not([data-offline="true"])::before { background: var(--amber, #ffbe76); }
+@keyframes harbor-signal {
+  0%, 100% { opacity: .62; }
+  50% { opacity: .95; }
+}
+
+#harbor[data-motion="off"] *,
+#harbor[data-motion="off"] *::before,
+#harbor[data-motion="off"] *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #harbor *, #harbor *::before, #harbor *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .harbor-rain { opacity: .1 !important; }
+  #viewer-node[data-jo="worried"] .jo-sprite { transform: rotate(-3deg) scaleY(.97); }
+  #viewer-node[data-jo="listening"] .jo-sprite { transform: rotate(-3deg); }
+  #viewer-node[data-jo="celebrate"] .jo-sprite { transform: translateY(-3px) rotate(2deg); }
+}
