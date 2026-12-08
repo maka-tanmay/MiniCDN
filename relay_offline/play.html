@@ -23,25 +23,32 @@
       <h1 id="game-title">Harbor Dispatch</h1>
       <span id="wave-count">Connecting…</span>
     </header>
-    <div class="wave-brief">
-      <h2 id="wave-title">Preparing the harbor</h2>
-      <p id="goal">The harbor is opening for festival night.</p>
-      <aside class="mission-call" id="mission-call" hidden aria-labelledby="mission-speaker">
-        <strong id="mission-speaker"></strong>
-        <p id="mission-message"></p>
-      </aside>
-    </div>
+    <section class="flow-guide" aria-labelledby="flow-title">
+      <div class="flow-text">
+        <p id="mission-goal">Get Maya’s video to Dad</p>
+        <h2 id="flow-title" tabindex="-1">Set up a tower near Jo</h2>
+        <p id="flow-summary">Dad is at East Pier. Test the video with Jo first. The only copy is across the harbor in the library.</p>
+      </div>
+      <ol class="flow-path" id="flow-path" aria-label="Video route" hidden></ol>
+      <div class="flow-actions">
+        <button type="button" class="primary" id="viewer-action" hidden disabled>Play Maya’s video</button>
+        <div class="flow-result-actions" id="result-actions" hidden>
+          <button type="button" id="next" class="primary">Try the next storm</button>
+          <button type="button" id="retry">Try another placement</button>
+          <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Watch the system recover</a>
+        </div>
+      </div>
+    </section>
     <div class="board-layout" id="board" data-intro="true">
       <section class="planning" id="dispatch-controls" tabindex="-1" aria-label="Dispatch controls and forecast" hidden>
         <section id="choose" aria-labelledby="action-title" hidden>
-          <h2 id="action-title" tabindex="-1">Pick a video to keep</h2>
-          <p id="instruction">Pick a video, then choose a tower on the map.</p>
-          <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
+          <h2 id="action-title" tabindex="-1">Maya’s solo</h2>
+          <p id="instruction">Pick a tower on the map to save this video.</p>
+          <details class="rules" id="clip-choice">
+            <summary>Choose a different video</summary>
+            <div id="clips" class="clips" role="group" aria-label="Available clips"></div>
+          </details>
           <p id="plan" class="plan" role="status" hidden></p>
-          <div class="actions" id="dispatch-actions">
-            <button type="button" id="send" disabled>Press play for the crowd</button>
-            <button type="button" id="undo" hidden>Undo plan</button>
-          </div>
         </section>
         <p id="error" role="alert" hidden></p>
         <button type="button" id="recover" hidden>Try this wave again</button>
@@ -55,25 +62,21 @@
           <p id="consequence"></p>
           <p id="cdn-takeaway" hidden>The library holds the original and the nearby towers serve copies. Together they form a <strong>content delivery network (CDN)</strong>.</p>
           <p id="comparison"></p>
-          <div class="actions">
-            <button type="button" id="next" class="primary">Next wave</button>
-            <button type="button" id="retry">Try another placement</button>
-            <a id="log" class="primary" href="/dispatch" hidden>Open Dispatch log</a>
-          </div>
           <details class="rules">
             <summary>Delivery measurements</summary>
             <dl id="scores"></dl>
+            <a href="/dispatch">Open Dispatch log</a>
           </details>
         </section>
         <div id="controls-lesson"></div>
-        <section class="demand" aria-labelledby="demand-title">
-          <h2 id="demand-title">Who’s waiting to watch</h2>
+        <details class="demand" id="audience-plan">
+          <summary>Other viewers and routes</summary>
           <ul id="demand"></ul>
           <details class="rules">
             <summary>How the video travels</summary>
             <p>The video library (origin server) holds the original. A nearby tower (edge server) stores a copy (cache). Viewers try the towers on their route in order. The map shows requests to real servers on this computer.</p>
           </details>
-        </section>
+        </details>
       </section>
       <section class="network" aria-label="Harbor relay board">
         <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Live harbor map">
@@ -84,14 +87,13 @@
           <div class="viewer" id="viewer-node">
             <div class="jo-sprite" aria-hidden="true"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
             <span id="viewer-name">Jo</span>
-            <button type="button" class="primary viewer-action" id="viewer-action" hidden disabled>Play the video</button>
           </div>
           <div class="pier-marker west" id="west-pier" hidden>West Pier</div>
           <div class="pier-marker east" id="east-pier" hidden>East Pier</div>
           <section id="opening-dialogue" class="opening-dialogue" aria-labelledby="story-title">
             <div class="story-sender">Jo <span>Harbor stage</span></div>
             <h2 id="story-title">Dad missed Maya’s solo.</h2>
-            <p>“Dad was working the ferry. He’s waiting at East Pier. Let’s set up a video tower so he can watch.”</p>
+            <p>“I want Dad to see my sister sing.”</p>
           </section>
           <div class="tower-site" id="tower-site">
             <div class="tower-pad" id="tower-pad">
@@ -122,6 +124,16 @@
             <button type="button" id="second-trip" aria-pressed="false"><strong>Second play</strong><span id="second-trip-path"></span></button>
           </div>
         </section>
+        <aside class="decision-preview" id="decision-preview" hidden role="status">
+          <strong id="decision-title"></strong>
+          <p id="decision-detail"></p>
+        </aside>
+        <div id="board-actions">
+          <div class="actions" id="dispatch-actions" hidden>
+            <button type="button" id="send" disabled>Try this plan</button>
+            <button type="button" id="undo" hidden>Undo plan</button>
+          </div>
+        </div>
         <div id="board-lesson">
           <aside class="learning-note" id="learning-note" aria-labelledby="learning-heading" hidden>
             <h2 id="learning-heading">Behind that move</h2>
@@ -132,7 +144,6 @@
             </div>
           </aside>
         </div>
-        <div id="board-actions"></div>
         <section id="routes-panel" aria-labelledby="routes-title" hidden>
           <div class="route-heading">
             <h2 id="routes-title">Follow a real request</h2>

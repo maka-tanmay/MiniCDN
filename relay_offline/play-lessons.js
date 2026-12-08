@@ -74,9 +74,14 @@ export function deliveryNote(state) {
     'Outage', 'A place or connection that people can normally use is unavailable.',
     'Like a road closure that makes one pickup counter unreachable.');
   }
+  if (!result && state.phase === 'running' && state.live.completed === 1) {
+    return note('Jo asked the same tower for the same video again. This time the tower can check the shelf it just filled.',
+      'Cache lookup', 'Checking for a saved copy before asking the library.',
+      'Like looking at the pickup counter before sending someone to the main shop.');
+  }
   const route = result?.routes.at(-1) ?? state.live?.route;
   if (route) return introTripNote(route, (result?.routes.length ?? state.live.completed) - 1);
-  return note('Jo’s phone asks West Tower for Maya’s video. The game will make two plays through the same tower.',
+  return note('Jo’s phone asks West Tower for Maya’s video. This is the first play.',
     'Video request', 'A message asking a service to send a video.',
     'Like placing an order at a pickup counter.');
 }

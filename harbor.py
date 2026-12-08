@@ -36,6 +36,9 @@ class HarborBoard:
     def __init__(self):
         self.lock = threading.Lock()
         self.stop = threading.Event()
+        self.replay = threading.Event()
+        self.cancel = threading.Event()
+        self.resetting = False
         self.worker = None
         self.reset(0, {"A": None, "B": None, "C": None})
 
@@ -55,9 +58,33 @@ class HarborBoard:
     def action(self, action, data):
         if not isinstance(data, dict):
             raise ValueError("An action needs a JSON object.")
+        if action == "reset":
+            with self.lock:
+                if self.resetting:
+                    raise ValueError("The previous reset is still finishing.")
+                if self.stop.is_set():
+                    raise ValueError("Harbor Dispatch is shutting down.")
+                paused_worker = self.worker if self.state["phase"] == "awaiting_replay" else None
+                if paused_worker:
+                    self.resetting = True
+                    self.state["phase"] = "running"
+                    self.cancel.set()
+                    self.replay.set()
+            if paused_worker:
+                paused_worker.join()
+                with self.lock:
+                    self.reset(0, {"A": None, "B": None, "C": None})
+                    self.resetting = False
+                return
         with self.lock:
+            if self.resetting:
+                raise ValueError("The previous reset is still finishing.")
             if self.stop.is_set():
                 raise ValueError("Harbor Dispatch is shutting down.")
+            if action == "run" and self.state["phase"] == "awaiting_replay":
+                self.state["phase"] = "running"
+                self.replay.set()
+                return
             if self.worker and self.worker.is_alive():
                 raise ValueError("Wait for the current wave to finish.")
             phase = self.state["phase"]
@@ -90,6 +117,8 @@ class HarborBoard:
                 if wave == 0 and not self.state["tower_built"]:
                     raise ValueError("Place West Tower before Jo plays the video.")
                 self.state["phase"] = "running"
+                self.replay.clear()
+                self.cancel.clear()
                 self.state["live"] = {"total": sum(group["count"] for group in self.state["demand"]),
                                       "ready": False, "completed": 0, "delivered": 0, "route": None}
                 self.worker = threading.Thread(target=self.run,
@@ -159,8 +188,15 @@ class HarborBoard:
                                 self.state["slots"][relay_names[delivery.edge]] = group["clip"]
                             self.state["live"].update(completed=len(result["routes"]), delivered=result["delivered"],
                                                       route=copy.deepcopy(result["routes"][-1]))
-                        pause = (1.55 if len(result["routes"]) == 1 else .55) if wave == 0 else .07
-                        if self.stop.wait(pause):
+                            if wave == 0 and len(result["routes"]) == 1:
+                                self.state["phase"] = "awaiting_replay"
+                        if wave == 0 and len(result["routes"]) == 1:
+                            while not self.replay.wait(.05):
+                                if self.stop.is_set() or self.cancel.is_set():
+                                    return
+                            if self.stop.is_set() or self.cancel.is_set():
+                                return
+                        elif self.stop.wait(.55 if wave == 0 else .07):
                             return
                 if not fault["origin"]:
                     result["origin"] = json.loads(read(origin + "/stats"))["requests"] - prepared

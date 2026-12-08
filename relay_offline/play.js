@@ -1,13 +1,13 @@
 import {recordHarbor} from './shift.js';
-import {clips, locations, outcomes, pierReply, scenes} from './play-story.js';
+import {clips, locations, outcomes, pierReply} from './play-story.js';
 import {dashboardNote, deliveryNote, introTripNote, traceNote} from './play-lessons.js';
+import {flow, placementPreview} from './play-flow.js';
 
 const byId = id => document.getElementById(id);
 const map = byId('harbor');
 const relayButtons = [...document.querySelectorAll('[data-relay]')];
 const tray = byId('clips');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const compactControls = matchMedia('(max-width: 800px)');
 const signal = byId('signal');
 let state;
 let selected = null;
@@ -19,6 +19,7 @@ let playbackTimer;
 let trace = {route: null, step: 0};
 let clipSignature = '';
 let resultSignature = '';
+let flowSignature = '';
 let motionPaused = false;
 let signalFlight;
 let joArrival;
@@ -45,7 +46,7 @@ function showStateLesson(previous) {
   if (previous?.wave === wave && previous.phase === phase && previous.live?.ready === live?.ready &&
       previous.tower_built === built && (wave > 0 || previous.live?.completed === live?.completed)) return;
   const anchor = wave === 0 ? 'board-lesson' : 'controls-lesson';
-  if (phase === 'running' || phase === 'complete') {
+  if (['running', 'awaiting_replay', 'complete'].includes(phase)) {
     showLesson(deliveryNote(state), anchor);
   } else if (phase === 'planning') {
     if (wave === 0 && built) showLesson(dashboardNote('build', state), 'board-lesson');
@@ -58,11 +59,33 @@ function showStateLesson(previous) {
   }
 }
 
-function placeDispatchActions() {
-  const actions = byId('dispatch-actions');
-  const holder = byId(compactControls.matches ? 'board-actions' : 'choose');
-  if (actions.parentElement !== holder) holder.append(actions);
-  actions.hidden = !state?.wave || !['planning', 'running'].includes(state.phase);
+function renderGuide() {
+  const guide = flow(state, trace.route);
+  const signature = JSON.stringify(guide);
+  if (flowSignature === signature) return;
+  flowSignature = signature;
+  write('flow-title', guide.title);
+  write('flow-summary', guide.summary);
+  byId('flow-path').hidden = !guide.path.length;
+  byId('flow-path').replaceChildren(...guide.path.map(stop => {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = stop.name;
+    const description = document.createElement('small');
+    description.textContent = stop.detail;
+    item.append(name, description);
+    return item;
+  }));
+}
+
+function renderDecision(planning) {
+  const box = byId('decision-preview');
+  box.hidden = !planning || !state.wave || !state.plan;
+  if (box.hidden) return;
+  const preview = placementPreview(state);
+  box.dataset.reachable = String(preview.reachable);
+  write('decision-title', preview.title);
+  write('decision-detail', preview.detail);
 }
 
 function nameOf(id) {
@@ -204,7 +227,8 @@ function showTrace(route, step) {
   const summary = event ? eventText(event) : 'The viewer sends a request.';
   const end = step === route.path.length;
   const outcome = end && !route.served ? ' Delivery failed.' : '';
-  const play = state.wave === 0 && state.phase === 'running' ? (state.live.completed === 1 ? 'First play. ' : 'Second play. ') : '';
+  const play = state.wave === 0 && ['running', 'awaiting_replay'].includes(state.phase) ?
+    (state.live.completed === 1 ? 'First play. ' : 'Second play. ') : '';
   write('route-trace', `${play}${route.viewer} · ${nameOf(route.clip)}. ${summary}${outcome}`);
   byId('route-prev').disabled = step <= 1;
   byId('step').disabled = end;
@@ -293,14 +317,15 @@ function renderBoard(planning, running, preparing, opening) {
   if (!intro && running && !preparing) write('wave-live', `${live.completed} of ${live.total} handled`);
   const action = byId('viewer-action');
   const introFinished = intro && state.phase === 'complete';
-  action.hidden = opening || !intro || (!planning && !introFinished);
+  const readyForReplay = state.phase === 'awaiting_replay';
+  action.hidden = opening || !intro || (!planning && !introFinished && !readyForReplay);
   action.disabled = busy || !connected;
-  write('viewer-action', introFinished ? 'Help Dad watch' : 'Play Maya’s video');
+  write('viewer-action', introFinished ? 'Help Dad watch' : readyForReplay ? 'Play it again' : 'Play Maya’s video');
 }
 
 function renderDemand() {
   const plan = state.phase === 'planning' ? state.plan : null;
-  const forecast = state.demand.map(group => {
+  const forecast = state.demand.filter(group => group.id !== 'east-replay').map(group => {
     const item = document.createElement('li');
     item.className = 'demand-item';
     if (plan && group.path.includes(plan.relay)) {
@@ -310,7 +335,7 @@ function renderDemand() {
     const label = document.createElement('span');
     label.textContent = `${group.region} Pier · ${nameOf(group.clip)}`;
     const route = document.createElement('span');
-    route.textContent = `${group.count} via ${group.path.join(' → ')}`;
+    route.textContent = `${group.count} viewers try ${group.path.map(relay => locations[relay]).join(', then ')}`;
     item.append(label, route);
     if (item.dataset.affected) {
       const effect = document.createElement('small');
@@ -336,7 +361,8 @@ function renderResult() {
     const final = state.wave + 1 === state.wave_count;
     write('reply-speaker', final && pierReached ? 'Dad · East Pier' : 'Luz · East Pier');
     write('pier-reply', pierReply(east, final));
-    byId('audience-outcomes').replaceChildren(...groups.map(group => {
+    const ordered = [east, ...groups.filter(group => group !== east)];
+    byId('audience-outcomes').replaceChildren(...ordered.map(group => {
       const row = document.createElement('li');
       row.dataset.group = group.id;
       row.dataset.reached = String(group.total > 0 && group.delivered === group.total);
@@ -368,10 +394,9 @@ function renderResult() {
   }
   const finalWave = state.wave + 1 >= state.wave_count;
   byId('cdn-takeaway').hidden = !finalWave;
-  byId('next').hidden = finalWave;
-  write('next', scenes[state.wave]?.advance ?? 'Next scene');
-  byId('log').hidden = !finalWave;
-  for (const id of ['next', 'log']) byId(id).classList.toggle('primary', pierReached);
+  byId('next').hidden = finalWave || !pierReached;
+  byId('recovery-link').hidden = !finalWave;
+  byId('recovery-link').classList.toggle('primary', pierReached);
   byId('retry').classList.toggle('primary', !pierReached);
   byId('routes').replaceChildren(...result.routes.map((route, index) => {
     const outcome = route.served ? `served by ${route.served}` : 'unavailable';
@@ -405,6 +430,7 @@ function showIntroTrip(index, replay = false) {
   if (replay) signalSignature = '';
   showTrace(route, route.path.length);
   showLesson(introTripNote(route, index), 'board-lesson');
+  renderGuide();
 }
 
 function render(next) {
@@ -414,21 +440,21 @@ function render(next) {
   const wasOpening = sameWave && map.dataset.story === 'opening';
   const previousJo = wasOpening && map.dataset.motion === 'on' ? jo.getBoundingClientRect() : null;
   state = next;
-  if (!sameWave || !state.clips.some(clip => clip.id === selected)) selected = null;
+  if (!sameWave || !state.clips.some(clip => clip.id === selected)) selected = state.wave > 0 ? 'replay' : null;
   const planning = state.phase === 'planning';
   const running = state.phase === 'running';
+  const awaitingReplay = state.phase === 'awaiting_replay';
   const preparing = running && !state.live?.ready;
   const complete = state.phase === 'complete';
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
   const opening = intro && planning && !state.tower_built;
-  const scene = scenes[state.wave];
   const east = complete ? outcomes(state.demand, state.result.routes).find(group => group.id === 'east-replay') : null;
   byId('board').dataset.intro = String(intro);
   map.dataset.phase = state.phase;
   map.dataset.story = opening ? 'opening' : 'dispatch';
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
-  poseJo(opening ? 'talking' : running ? 'waiting' :
+  poseJo(opening ? 'talking' : running ? 'waiting' : awaitingReplay ? 'celebrate' :
     complete ? (intro ? state.result.delivered : east?.total && east.delivered === east.total) ? 'celebrate' : 'worried' : 'listening');
   byId('west-pier').hidden = intro;
   byId('east-pier').hidden = intro;
@@ -437,34 +463,27 @@ function render(next) {
   byId('tower-pad').hidden = !opening;
   byId('tower-art').hidden = !intro || !state.tower_built;
   byId('story-start').disabled = busy || !connected;
-  byId('replay-still').hidden = !intro || !complete || !state.result.delivered;
-  byId('mission-call').hidden = !scene || !planning;
-  if (scene) {
-    write('mission-speaker', scene.speaker);
-    write('mission-message', scene.message);
-  }
-  write('wave-title', scene?.title ?? 'Festival night at the harbor');
-  write('goal', scene?.brief ?? 'You’re covering the festival video desk. A storm is moving in.');
-  byId('goal').hidden = intro && !opening;
+  byId('replay-still').hidden = !intro || !(complete ? state.result.delivered : awaitingReplay && state.live.delivered);
   write('wave-count', `Scene ${state.wave + 1} of ${state.wave_count}`);
   renderChoices(planning);
   renderBoard(planning, running, preparing, opening);
   renderDemand();
   byId('choose').hidden = intro || (!planning && !running);
-  placeDispatchActions();
+  byId('dispatch-actions').hidden = intro || (!running && (!planning || !state.plan));
+  renderDecision(planning);
   byId('review').hidden = intro || !complete;
+  byId('result-actions').hidden = intro || !complete;
   byId('routes-panel').hidden = intro || !complete;
   byId('intro-trips').hidden = !intro || !complete;
   byId('demand').parentElement.hidden = intro || complete;
   byId('recover').hidden = !failed;
-  byId('clips').hidden = running;
-  byId('clips').dataset.primary = String(planning && !selected && !state.plan);
-  write('action-title', running ? 'The crowd pressed play' : 'Pick a video to keep');
+  byId('clip-choice').hidden = running;
+  write('action-title', running ? 'The crowd pressed play' : nameOf(selected));
   write('instruction', preparing ? 'Getting your video copies ready.' :
-    running ? 'Follow a viewer’s route on the map.' : 'Pick a video, then choose a tower on the map.');
+    running ? 'Follow a viewer’s route on the map.' : 'Pick a tower on the map to save this video.');
   byId('send').disabled = busy || !planning || !connected;
   byId('send').classList.toggle('primary', Boolean(state.plan) && !running);
-  write('send', preparing ? 'Preparing…' : running ? 'Delivering…' : 'Press play for the crowd');
+  write('send', preparing ? 'Preparing…' : running ? 'Delivering…' : 'Try this plan');
   const plan = preparing || planning ? state.plan : null;
   byId('plan').hidden = !plan;
   byId('undo').hidden = !planning || !plan;
@@ -481,7 +500,7 @@ function render(next) {
   else {
     resultSignature = '';
     stopPlayback();
-    const route = running ? state.live?.route : null;
+    const route = running || awaitingReplay ? state.live?.route : null;
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       const message = failed ? 'The video request stopped.' : intro
@@ -494,6 +513,7 @@ function render(next) {
   byId('reset').hidden = opening;
   showError(state.error || '');
   showStateLesson(previous);
+  renderGuide();
   if (previousJo && !opening) {
     const position = jo.getBoundingClientRect();
     joArrival = jo.animate([
@@ -502,10 +522,8 @@ function render(next) {
     ], {duration: 520, easing: 'cubic-bezier(.16,.76,.24,1)'});
     joArrival.onfinish = drawRoute;
   }
-  if (complete && priorPhase === 'running') {
-    const nextControl = intro ? byId('viewer-action') : byId('pier-message');
-    nextControl.focus({preventScroll: true});
-  }
+  if (awaitingReplay && priorPhase === 'running') byId('viewer-action').focus();
+  if (complete && priorPhase === 'running') byId('flow-title').focus();
 }
 
 async function request(payload) {
@@ -550,17 +568,17 @@ async function act(action, details = {}) {
   try {
     const next = await request({action, ...details});
     busy = false;
+    if (action === 'retry' && next.wave > 0) selected = 'replay';
     render(next);
     if (['next', 'retry', 'reset'].includes(action)) {
-      const target = next.wave > 0 ? byId('action-title') : byId(next.tower_built ? 'viewer-action' : 'story-start');
-      target.focus({preventScroll: true});
+      const target = next.wave > 0 ? byId('flow-title') : byId(next.tower_built ? 'viewer-action' : 'story-start');
+      target.focus();
     }
     if (action === 'stage') {
       showLesson(dashboardNote(action, state), 'board-lesson');
-      const nextControl = next.wave === 0 ? byId('viewer-action') : relayButtons.find(button => button.dataset.relay === details.relay);
-      nextControl?.focus({preventScroll: true});
+      byId('send').focus();
     }
-    if (action === 'build') byId('viewer-action').focus({preventScroll: true});
+    if (action === 'build') byId('viewer-action').focus();
     if (action === 'undo' || action === 'reset') {
       const anchor = state.wave === 0 ? 'board-lesson' : 'controls-lesson';
       showLesson(dashboardNote(action, state), anchor);
@@ -593,7 +611,6 @@ byId('motion-toggle').addEventListener('click', () => {
   showLesson(dashboardNote('motion', state), 'options-lesson');
 });
 reducedMotion.addEventListener('change', updateMotion);
-compactControls.addEventListener('change', placeDispatchActions);
 updateMotion();
 for (const [id, action] of [['send', 'run'], ['undo', 'undo'], ['retry', 'retry'], ['recover', 'retry'], ['next', 'next'], ['reset', 'reset']]) {
   byId(id).addEventListener('click', () => act(action));

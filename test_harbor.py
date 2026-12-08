@@ -17,12 +17,49 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from harbor import HarborBoard
+from chaos import launch
 from relay_offline import GameHandler
 
 ROOT = Path(__file__).resolve().parent
 
 
 class HarborBoundaryTests(unittest.TestCase):
+    def test_reset_blocks_new_actions_until_the_paused_worker_has_been_replaced(self):
+        board = HarborBoard()
+        board.action("build", {})
+        board.state["phase"] = "awaiting_replay"
+        board.worker = Mock()
+        board.worker.is_alive.return_value = False
+
+        def finish_worker():
+            for action in ("reset", "build", "run"):
+                with self.assertRaisesRegex(ValueError, "reset is still finishing"):
+                    board.action(action, {})
+
+        board.worker.join.side_effect = finish_worker
+        board.action("reset", {})
+        self.assertFalse(board.snapshot()["tower_built"])
+        board.action("build", {})
+        self.assertTrue(board.snapshot()["tower_built"])
+
+    def test_only_one_run_can_resume_the_paused_worker(self):
+        board = HarborBoard()
+        board.worker = Mock()
+        board.worker.is_alive.return_value = True
+        board.state["phase"] = "awaiting_replay"
+        before = board.snapshot()
+        for action in ("build", "stage", "undo", "retry", "next"):
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                board.action(action, {})
+            self.assertEqual(board.snapshot(), before)
+        worker = board.worker
+        board.action("run", {})
+        self.assertIs(board.worker, worker)
+        self.assertTrue(board.replay.is_set())
+        self.assertEqual(board.snapshot()["phase"], "running")
+        with self.assertRaises(ValueError):
+            board.action("run", {})
+
     def test_running_wave_starts_in_preparation(self):
         board = HarborBoard()
         board.action("build", {})
@@ -202,11 +239,68 @@ class HarborIntegrationTests(unittest.TestCase):
         while state["phase"] not in {"complete", "error"} and time.monotonic() < deadline:
             time.sleep(0.1)
             state = self.request()
-            if state["phase"] == "running" and state["live"]["completed"]:
+            if state["phase"] in {"running", "awaiting_replay"} and state["live"]["completed"]:
                 self.last_live.append(state)
+            if state["phase"] == "awaiting_replay":
+                self.assertIsNone(state["result"])
+                self.assertEqual(state["live"]["completed"], 1)
+                time.sleep(.3)
+                paused = self.request()
+                self.assertEqual(paused, state)
+                self.request({"action": "run"})
+                with self.assertRaises(urllib.error.HTTPError) as busy:
+                    self.request({"action": "run"})
+                self.assertEqual(busy.exception.code, 400)
+                busy.exception.close()
         self.assertEqual(state["phase"], "complete", state)
         self.assertTrue(state["live"]["ready"])
         return state
+
+    def test_paused_servers_resume_or_close_without_leaking_processes(self):
+        for action in ("run", "reset", "shutdown"):
+            with self.subTest(action=action):
+                owned = []
+
+                def track(*args, **kwargs):
+                    process = launch(*args, **kwargs)
+                    owned.append(process)
+                    return process
+
+                board = HarborBoard()
+                try:
+                    with patch("harbor.launch", side_effect=track):
+                        board.action("build", {})
+                        board.action("run", {})
+                        worker = board.worker
+                        deadline = time.monotonic() + 10
+                        while board.snapshot()["phase"] == "running" and time.monotonic() < deadline:
+                            time.sleep(.02)
+                        paused = board.snapshot()
+                        self.assertEqual(paused["phase"], "awaiting_replay", paused)
+                        self.assertEqual(len(owned), 2)
+                        self.assertTrue(all(process.poll() is None for process in owned))
+                        self.assertEqual(paused["live"]["completed"], 1)
+                        if action == "shutdown":
+                            board.stop.set()
+                        elif action == "reset":
+                            board.action("reset", {})
+                            self.assertEqual(board.snapshot()["phase"], "planning")
+                            self.assertFalse(board.snapshot()["tower_built"])
+                            self.assertIsNone(board.snapshot()["live"])
+                        else:
+                            board.action("run", {})
+                            self.assertIs(board.worker, worker)
+                        worker.join(timeout=5)
+                        self.assertFalse(worker.is_alive())
+                        if action == "run":
+                            self.assertEqual(board.snapshot()["phase"], "complete")
+                            self.assert_measured_routes(board.snapshot()["result"], 2, 2, 0, origin=1, hits=1)
+                            self.assertEqual(len(owned), 2)
+                        self.assertTrue(all(process.poll() is not None for process in owned))
+                finally:
+                    board.stop.set()
+                    if board.worker:
+                        board.worker.join(timeout=5)
 
     def test_placement_changes_real_delivery_and_retry_restores_the_same_workload(self):
         intro = self.request()

@@ -22,6 +22,29 @@ h2 { font-size: 18px; margin: 0; }
 .layout { display: grid; grid-template-columns: minmax(255px, .75fr) minmax(0, 2fr); gap: 22px; }
 .controls, .chart-wrap, .evidence { background: #18262b; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
 .controls { align-self: start; }
+.tool-drawer { min-width: 0; align-self: start; }
+.tool-drawer > summary { display: none; }
+.recovery-guide { margin: 0 0 18px; }
+.recovery-guide > p { max-width: 76ch; font-size: 14px; margin-top: 6px; }
+.recovery-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 15px 0 12px; }
+.recovery-steps li { min-width: 0; padding: 0 0 9px; border-bottom: 1px solid var(--line); }
+.recovery-steps strong, .recovery-steps span, .recovery-steps small { display: block; }
+.recovery-steps strong { font-size: 14px; }
+.recovery-steps span { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.recovery-steps small { color: var(--muted); font-size: 11px; margin-top: 5px; }
+.recovery-steps li[data-state="observing"] { border-color: var(--amber); }
+.recovery-steps li[data-state="observing"] small { color: var(--amber); }
+.recovery-steps li:is([data-state="observed"], [data-state="recovered"]) { border-color: var(--mint); }
+.recovery-steps li[data-state="recovered"] small { color: var(--mint); }
+.recovery-steps li:is([data-state="check-failed"], [data-state="interrupted"]) small { color: #ffb5a7; }
+#recovery-summary { min-height: 2lh; }
+#recovery-summary[data-verdict="pass"] { color: var(--mint); }
+#recovery-summary[data-verdict="fail"] { color: #ffb5a7; }
+body[data-guided-recovery="true"] .layout { grid-template-columns: minmax(0, 1fr); }
+body[data-guided-recovery="true"] .network { grid-row: 1; }
+body[data-guided-recovery="true"] .tool-drawer { grid-row: 2; }
+body[data-guided-recovery="true"] .tool-drawer > summary { display: list-item; min-height: 44px; padding: 9px 0; color: var(--mint); cursor: pointer; }
+body[data-guided-recovery="true"] .tool-drawer .controls { margin-top: 4px; }
 .choices { display: grid; gap: 10px; margin-top: 16px; }
 .choices button {
   font: inherit;
@@ -170,4 +193,10 @@ th { color: var(--muted); font-weight: 500; }
   .choices { grid-template-columns: repeat(2, 1fr); }
   .choices button { font-size: 12px; }
   .choices button span { font-size: 11px; }
+  .recovery-guide { margin-bottom: 12px; }
+  .recovery-guide h2 { font-size: 17px; }
+  .recovery-guide > p { font-size: 12px; }
+  .recovery-steps { gap: 9px; margin-top: 12px; }
+  .recovery-steps strong { font-size: 12px; }
+  .recovery-steps span { font-size: 11px; }
 }

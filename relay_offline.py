@@ -40,6 +40,7 @@ ASSETS = {
     "/play": "play.html", "/play.js": "play.js", "/play.css": "play.css",
     "/play-story.js": "play-story.js", "/play-motion.css": "play-motion.css",
     "/play-lessons.js": "play-lessons.js",
+    "/play-flow.js": "play-flow.js",
     "/west-tower.webp": "west-tower.webp",
     "/maya-solo.webp": "maya-solo.webp", "/jo-poses.webp": "jo-poses.webp",
     "/chaos": "chaos.html", "/chaos.js": "chaos.js", "/chaos.css": "chaos.css",

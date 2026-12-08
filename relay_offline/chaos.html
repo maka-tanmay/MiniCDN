@@ -19,12 +19,24 @@
   <main>
     <div class="heading">
       <div>
-        <h1>Storm Shift</h1>
-        <p>Inject a fault and follow real requests through disruption and recovery.</p>
+        <h1 id="page-title">Storm Shift</h1>
+        <p id="page-premise">Inject a fault and follow real requests through disruption and recovery.</p>
       </div>
       <span id="status" role="status">Connecting…</span>
     </div>
+    <section id="recovery-guide" class="recovery-guide" aria-labelledby="recovery-title" hidden>
+      <h2 id="recovery-title">Watch the network recover</h2>
+      <p>Start a fresh test network, stop the library and one tower, see what kept playing, then bring them back.</p>
+      <ol class="recovery-steps" aria-label="Recovery test progress">
+        <li data-step="baseline"><strong>Check the network</strong><span>Measure normal deliveries.</span><small class="recovery-step-state">Waiting</small></li>
+        <li data-step="fault"><strong>Stop the library and tower</strong><span>Compare saved clips with new requests.</span><small class="recovery-step-state">Waiting</small></li>
+        <li data-step="recovery"><strong>Restore and check</strong><span>Verify deliveries and settled traffic.</span><small class="recovery-step-state">Waiting</small></li>
+      </ol>
+      <p id="recovery-summary" role="status" aria-live="polite" aria-atomic="true">Reserve copies are on. Start the test when you’re ready.</p>
+    </section>
     <div class="layout">
+      <details id="tool-drawer" class="tool-drawer" open>
+        <summary>Fault tools and reserve copies</summary>
       <section class="controls" aria-labelledby="controls-title">
         <h2 id="controls-title">Choose your fault tool</h2>
         <div class="choices">
@@ -40,6 +52,7 @@
         <p id="notice" role="alert" hidden></p>
         <noscript><p>Enable JavaScript to run the lab.</p></noscript>
       </section>
+      </details>
       <section class="network" aria-label="Measured network activity">
         <div class="world" id="world">
           <div class="world-title"><strong id="scenario">Awaiting dispatch</strong><span id="map-sample">Planned fault</span></div>
