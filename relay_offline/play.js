@@ -1,7 +1,7 @@
 import {recordHarbor} from './shift.js';
 import {clips, locations, outcomes, viewerName} from './play-story.js';
 import {dashboardNote, deliveryNote, introTripNote, traceNote} from './play-lessons.js';
-import {flow, placementPreview} from './play-flow.js';
+import {flow} from './play-flow.js';
 
 const byId = id => document.getElementById(id);
 const map = byId('harbor');
@@ -69,16 +69,6 @@ function renderGuide() {
   }));
 }
 
-function renderDecision(planning) {
-  const box = byId('decision-preview');
-  box.hidden = !planning || !state.wave || !state.plan;
-  if (box.hidden) return;
-  const preview = placementPreview(state);
-  box.dataset.reachable = String(preview.reachable);
-  write('decision-title', preview.title);
-  write('decision-detail', preview.detail);
-}
-
 function nameOf(id) {
   return id ? clips[id] ?? id : '';
 }
@@ -136,12 +126,18 @@ function drawRoute() {
     const [x, y] = from;
     const [endX, endY] = to;
     const midX = (x + endX) / 2;
-    ctx.strokeStyle = warning ? '#ffbe76' : '#bcf2c4';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash(forecast ? [3, 5] : warning ? [6, 6] : []);
+    const bend = forecast && Math.abs(x - endX) < 70 ? -44 : 0;
+    ctx.setLineDash(forecast ? [5, 5] : warning ? [6, 6] : []);
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(midX, Math.min(y, endY) - 22, endX, endY);
+    ctx.quadraticCurveTo(midX + bend, Math.min(y, endY) - 22, endX, endY);
+    if (forecast) {
+      ctx.strokeStyle = '#09171b';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = warning ? '#ffbe76' : '#bcf2c4';
+    ctx.lineWidth = forecast ? 3 : 2.5;
     ctx.stroke();
   }
 
@@ -149,7 +145,6 @@ function drawRoute() {
     if (state?.phase !== 'planning' || state.wave === 0) return;
     const groups = state.demand.filter(group =>
       group.id === 'east-replay' || (state.wave === 2 && group.id === 'west-replay'));
-    ctx.globalAlpha = 0.75;
     for (const group of groups) {
       const pier = byId(group.region === 'East' ? 'east-pier' : 'west-pier');
       for (const relay of group.path) {
@@ -157,7 +152,6 @@ function drawRoute() {
         segment(point(pier), point(tower), relay === state.fault.relay, true);
       }
     }
-    ctx.globalAlpha = 1;
     return;
   }
 
@@ -299,7 +293,9 @@ function renderBoard(planning, opening) {
     button.dataset.planned = String(planned);
     button.setAttribute('aria-pressed', String(planned));
     button.dataset.eligible = String(!intro && eligible && planning && Boolean(selected));
-    const clip = nameOf(planned ? state.plan.clip : state.slots[relay]);
+    const stored = state.slots[relay];
+    const clip = nameOf(planned ? state.plan.clip : stored);
+    button.querySelector('.tower-copy').hidden = offline || stored !== 'replay';
     const status = offline ? (live?.ready ? 'Offline' : 'Will go offline') :
       planned && state.plan.cost ? 'Copy planned' : clip || 'No saved video';
     const label = locations[relay];
@@ -315,9 +311,11 @@ function renderBoard(planning, opening) {
   const action = byId('viewer-action');
   const introFinished = intro && state.phase === 'complete';
   const readyForReplay = state.phase === 'awaiting_replay';
+  const phone = byId(introFinished ? 'dad-phone' : 'jo-phone');
+  if (action.parentElement !== phone) phone.append(action);
   action.hidden = opening || !intro || (!planning && !introFinished && !readyForReplay);
   action.disabled = busy || !connected;
-  write('viewer-action', introFinished ? 'Help Dad watch' : readyForReplay ? 'Play it again' : 'Play Maya’s video');
+  write('viewer-action', introFinished ? 'Help Dad watch' : readyForReplay ? 'Replay with Jo' : 'Play with Jo');
 }
 
 function renderDemand() {
@@ -443,7 +441,6 @@ function render(next) {
   byId('board').dataset.intro = String(intro);
   byId('scene-guide').hidden = opening;
   byId('wave-count').hidden = opening;
-  byId('flow-summary').hidden = planning && Boolean(state.plan);
   map.dataset.phase = state.phase;
   map.dataset.story = opening ? 'opening' : 'dispatch';
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
@@ -456,14 +453,13 @@ function render(next) {
   byId('tower-pad').hidden = !opening;
   byId('tower-art').hidden = !state.tower_built;
   byId('story-start').disabled = busy || !connected;
-  byId('replay-still').hidden = !intro || !(complete ? state.result.delivered : awaitingReplay && state.live.delivered);
+  byId('spare-copy').hidden = intro || !planning || Boolean(state.plan) || selected !== 'replay';
   write('wave-count', `Scene ${state.wave + 1} of ${state.wave_count}`);
   renderChoices(planning);
   renderBoard(planning, opening);
   renderDemand();
   byId('choose').hidden = intro || (!planning && !running);
   byId('dispatch-actions').hidden = intro || !planning || !state.plan;
-  renderDecision(planning);
   byId('review').hidden = intro || !complete;
   byId('result-actions').hidden = intro || !complete;
   byId('routes-panel').hidden = intro || !complete;
@@ -504,7 +500,7 @@ function render(next) {
   showStateLesson(previous);
   renderGuide();
   if (awaitingReplay && priorPhase === 'running') byId('viewer-action').focus();
-  if ((complete || failed) && priorPhase === 'running') byId('flow-title').focus();
+  if ((complete || failed) && priorPhase === 'running') byId(intro && complete ? 'viewer-action' : 'flow-title').focus();
 }
 
 async function request(payload) {

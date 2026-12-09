@@ -32,31 +32,23 @@
       <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
         <div class="flow-text">
           <h2 id="story-title">Dad missed Maya’s solo</h2>
-          <p>“Dad’s waiting on East Pier. Let’s test Maya’s video here at the festival first.”</p>
+          <p>Dad is waiting across the harbor. Build a tower near Jo so he can test the video.</p>
         </div>
       </section>
       <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
         <div class="flow-text" aria-live="polite">
           <h2 id="flow-title" tabindex="-1"></h2>
           <p id="flow-summary"></p>
-          <figure id="replay-still" class="replay-still" hidden>
-            <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the festival stage">
-            <figcaption>Playing on Jo’s screen</figcaption>
-          </figure>
+          <p id="spare-copy" class="spare-copy" hidden><img src="/maya-solo.webp" width="640" height="360" alt=""><span>One spare copy of Maya’s video</span></p>
         </div>
-        <aside class="decision-preview" id="decision-preview" hidden role="status">
-          <strong id="decision-title"></strong>
-          <p id="decision-detail"></p>
-        </aside>
         <div class="flow-actions">
-          <button type="button" class="primary" id="viewer-action" hidden disabled>Play Maya’s video</button>
           <div class="flow-result-actions" id="result-actions" hidden>
-            <button type="button" id="next" class="primary" hidden>Face the next storm</button>
-            <button type="button" class="primary" id="retry" hidden>Choose a new tower</button>
+            <button type="button" id="next" class="primary" hidden>Help West Pier</button>
+            <button type="button" class="primary" id="retry" hidden>Move the copy and retry</button>
             <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Watch the system recover</a>
           </div>
           <div id="dispatch-actions" hidden>
-            <button type="button" class="primary" id="send" disabled>See who can watch</button>
+            <button type="button" class="primary" id="send" disabled>Start the storm</button>
           </div>
           <button type="button" class="primary" id="recover" hidden>Try this scene again</button>
         </div>
@@ -71,11 +63,16 @@
             <div class="viewer" id="viewer-node" aria-hidden="true">
               <div class="jo-sprite"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
             </div>
-            <div class="pier-marker"><strong>Jo</strong><span>West Pier · Festival</span></div>
+            <div class="pier-marker" id="jo-phone">
+              <strong>Jo</strong><span>West Pier · Festival</span>
+              <button type="button" class="primary phone-action" id="viewer-action" hidden disabled>Play with Jo</button>
+            </div>
           </div>
           <div class="pier east" id="east-pier">
             <img class="dad-sprite" src="/dad.webp" width="160" height="240" alt="">
-            <div class="pier-marker"><strong>Dad</strong><span>East Pier</span><small id="dad-status">Waiting for the video</small></div>
+            <div class="pier-marker" id="dad-phone">
+              <strong>Dad</strong><span>East Pier</span><small id="dad-status">Waiting for the video</small>
+            </div>
           </div>
           <p id="harbor-water" class="harbor-water">Harbor</p>
           <div class="tower-site" id="tower-site">
@@ -86,9 +83,9 @@
           </div>
           <div class="origin-node" id="origin-node"><strong id="origin-label">Video library</strong><small id="origin">Original video</small></div>
           <div class="relay-slots">
-            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong></button>
-            <button type="button" class="relay b" data-relay="B" hidden disabled><span>Relay B</span><strong class="slot">Empty slot</strong></button>
-            <button type="button" class="relay c" data-relay="C" hidden disabled><span>Relay C</span><strong class="slot">Empty slot</strong></button>
+            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
+            <button type="button" class="relay b" data-relay="B" hidden disabled><span>Relay B</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
+            <button type="button" class="relay c" data-relay="C" hidden disabled><span>Relay C</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
           </div>
         </div>
       </section>

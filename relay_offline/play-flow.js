@@ -8,24 +8,13 @@ export function dadOutcome(state) {
   return {total: requests.length, delivered: served.length, tower: served[0]?.served};
 }
 
-export function placementPreview(state) {
-  const dadRoute = state.demand.find(group => group.id === 'east-replay').path;
-  const planned = state.plan;
-  const copyOn = path => path.find(relay => relay !== state.fault.relay &&
-    (planned.relay === relay ? planned.clip : state.slots[relay]) === 'replay');
-  const tower = copyOn(dadRoute);
-  if (tower) {
-    const westRoute = state.demand.find(group => group.id === 'west-replay').path;
-    const west = state.wave === 2 ? copyOn(westRoute) : null;
-    const westDetail = state.wave === 2 ? west ? ` West Pier can ask ${locations[west]} for another copy.` :
-      ' West Pier still has no copy on its route.' : '';
-    return {reachable: true, title: 'Dad can reach a copy',
-      detail: `${locations[tower]} will have Maya’s video.${westDetail}`};
-  }
-  if (!dadRoute.includes(planned.relay)) {
-    return {reachable: false, title: 'Dad can’t reach this copy', detail: `His screen never asks ${locations[planned.relay]}.`};
-  }
-  return {reachable: false, title: 'Dad still needs Maya’s solo', detail: `${locations[planned.relay]} will have ${clips[planned.clip]} instead.`};
+function placementPreview(state) {
+  const {plan} = state;
+  const title = `${clips[plan.clip]} at ${locations[plan.relay]}`;
+  const summary = !plan.cost ? 'This video is already saved here.' : plan.replaces ?
+    `This tower holds one video. The copy will replace ${clips[plan.replaces]}.` :
+    'Your spare copy will fill this tower’s empty slot.';
+  return {title, summary};
 }
 
 function practice(state, route) {
@@ -41,25 +30,25 @@ function practice(state, route) {
   ];
   if (route?.cache !== 'HIT') path.push(stop('Video library', libraryTrip ? 'Sent the original to West Tower' : 'Holds the original'));
   if (firstPlayed) {
-    return {title: saved ? 'West Tower saved a copy' : 'The first play did not load', summary: saved ?
-      'The shelf was empty, so the tower fetched Maya’s video from the library.' :
+    return {title: saved ? 'Jo’s first play worked' : 'The first play did not load', summary: saved ?
+      'West Tower fetched the video from the library and kept a copy.' :
       'Jo’s phone will ask the same tower on the next try.', path};
   }
   if (complete) {
     if (libraryTrip) return {title: 'The first play went to the library',
       summary: 'West Tower had to fetch the video before it could send it. Compare the second play to see what the saved copy changed.', path};
-    if (route?.cache === 'HIT') return {title: 'Jo’s replay worked',
-      summary: 'West Tower sent its saved copy to Jo. Dad is still waiting at East Pier.', path};
+    if (route?.cache === 'HIT') return {title: 'Jo played the saved copy',
+      summary: 'The second play came straight from West Tower. Dad is still waiting across the harbor.', path};
     return {title: 'Review Jo’s two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
   }
   if (state.phase === 'running') {
-    return {title: replay ? 'Jo is trying the saved copy' : 'Follow Jo’s first play', summary:
-      replay ? 'Watch whether the tower needs to ask the library again.' : 'Watch where the tower goes when its shelf is empty.', path};
+    return {title: replay ? 'Jo is replaying the video' : 'Jo is trying the video', summary:
+      replay ? 'Watch the saved copy travel back to his phone.' : 'His tower is empty. Follow the request to the library.', path};
   }
-  return state.tower_built ? {title: 'West Tower is ready', summary:
-    'Jo’s phone will ask this tower first. Its shelf is empty.', path} :
-    {title: 'Set up a tower near Jo', summary:
-      'Dad is at East Pier. Test Maya’s video at West Pier with Jo first.', path};
+  return state.tower_built ? {title: 'Try Jo’s phone', summary:
+    'Jo’s phone asks West Tower first. The tower is empty.', path} :
+    {title: 'Build near Jo', summary:
+      'Test Maya’s video with Jo before helping Dad across the harbor.', path};
 }
 
 function storm(state, selected) {
@@ -85,22 +74,20 @@ function storm(state, selected) {
     }
     return {title: delivered ? 'Some East Pier screens played' : 'Dad’s screen stayed dark', summary: delivered ?
       `East Pier got ${delivered} of ${total} plays. Try a new placement to reach the whole group.` :
-      'The tower Dad could reach had no copy of Maya’s video.', path};
+      'Dad’s phone tried East Tower, but there was no copy of Maya’s solo there.', path};
   }
   if (state.phase === 'running') {
     return {title: 'The crowd is trying to watch', summary:
       'Watch for the requests from East Pier. Their route can only use a tower that stays reachable.', path};
   }
-  if (state.plan) return {title: `${locations[state.plan.relay]} was chosen`, summary: '', path};
+  if (state.plan) return {...placementPreview(state), path};
   if (selected !== 'replay') {
     return {title: `Place the ${clips[selected].toLowerCase()}`, summary: 'Dad is waiting for Maya’s solo.', path};
   }
-  return {title: state.wave === 1 ? 'Keep Dad’s video within reach' : 'Help West Pier watch too',
+  return {title: state.wave === 1 ? 'Pick a tower for Dad’s video' : 'Pick a tower for West Pier',
     summary: state.wave === 1 ?
-      'Central Tower will go down. Dad’s screen can fall back to East Tower. Pick where to save Maya’s video.' :
-      state.slots.C === 'replay' ?
-        'Dad has a copy. West Pier will lose its tower and try Central Tower. Put your spare copy where it can help.' :
-        'West Pier can try Central Tower. Dad can only try East Tower. Where should your spare copy go?', path};
+      'The crew saved the full-stage recording at West Tower. Each tower holds one video.' :
+      'West Tower is going down. Follow the route from Jo to see which tower still works.', path};
 }
 
 export function flow(state, route, selected) {
