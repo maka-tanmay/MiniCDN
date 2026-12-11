@@ -32,7 +32,7 @@ function practice(state, route) {
     if (libraryTrip) return {title: 'The first play went to the library',
       summary: 'West Tower had to fetch the video before it could send it. Compare the second play to see what the saved copy changed.', path};
     if (route?.cache === 'HIT') return {title: 'The replay stayed on Jo’s side',
-      summary: 'Jo watched straight from West Tower. Dad’s phone asks a different tower across the harbor.', path};
+      summary: 'Jo’s replay came straight from West Tower. Dad’s phone asks different towers across the harbor.', path};
     return {title: 'Review Jo’s two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
   }
   if (state.phase === 'running') {
@@ -66,13 +66,16 @@ function storm(state, selected, groups) {
     const source = state.result.routes.find(route => route.viewer === east.viewer && route.clip === east.clip && route.served);
     if (state.wave === 1) {
       return {title: 'Dad saw Maya sing', summary:
-        `“Tell Maya I saw it.” ${locations[source.served]} had a copy ready when the library went down.`, path};
+        `“Tell her I saw her bow.” ${locations[source.served]} had a copy ready when the library went down.`, path};
     }
-    return allPlayed(west) ?
-      {title: 'Both piers got Maya’s solo', summary:
-        'Dad’s copy stayed at East Tower. People at the festival watched from Central Tower’s copy.', path} :
-      {title: 'Dad can watch. Jo’s pier is waiting.', summary:
-        'West Tower went down, and the next tower on Jo’s route had no copy. Move your spare and retry.', path};
+    if (allPlayed(west)) {
+      const westSource = state.result.routes.find(route => route.viewer === west.viewer && route.clip === west.clip && route.served);
+      return {title: 'Both piers got Maya’s solo', summary:
+        'Dad texts Maya, “Save me a seat for the next one.”',
+        path: [...path, stop('Jo at West Pier', `Watched from ${locations[westSource.served]}`)]};
+    }
+    return {title: 'Dad can watch. Jo’s pier is waiting.', summary:
+      'West Tower went down, and the next tower on Jo’s route had no copy. Move your spare and retry.', path};
   }
   if (state.phase === 'running') {
     return {title: state.wave === 1 ? 'Dad is pressing play' : 'Both piers are pressing play', summary:
@@ -85,7 +88,7 @@ function storm(state, selected, groups) {
   return {title: state.wave === 1 ? 'Save a copy for Dad' : 'Jo’s pier wants a replay',
     summary: state.wave === 1 ?
       'The full show took West Tower’s only slot. Choose a tower Dad can still reach.' :
-      'Dad has a copy at East Tower. Save another along Jo’s route before West Tower goes down.', path};
+      'Maya and the crew want to watch together. Dad has his copy, and West Tower is next to go down.', path};
 }
 
 export function flow(state, route, selected, groups) {
