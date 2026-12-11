@@ -348,9 +348,9 @@ select#routes { display: block; max-width: 100%; padding: 8px 10px; background: 
   .flow-text > p { font-size: 13px; }
   .flow-actions { grid-column: 1; grid-row: auto; }
   .flow-actions .primary { width: 100%; justify-content: center; }
-  .harbor { --site-left: 38%; --site-top: 39%; min-height: 0; aspect-ratio: 1.2; }
+  .harbor { --site-left: 38%; --site-top: 37%; min-height: 0; aspect-ratio: 1.2; }
   .relay { min-width: 84px; max-width: 100px; padding: 6px; }
-  .relay.b { left: 32%; top: 8%; }
+  .relay.b { left: 27%; top: 8%; }
   .relay.c { right: 4%; top: 24%; }
   .relay span { font-size: 12px; }
   .relay strong { font-size: 11px; }
