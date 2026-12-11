@@ -35,7 +35,7 @@
   animation: harbor-daylight 9s ease-in-out infinite alternate;
   transition: opacity 1.6s ease-out;
 }
-#harbor[data-weather="warning"] .harbor-rain { opacity: .43; }
+#harbor[data-weather="warning"] .harbor-rain { opacity: .16; }
 #harbor[data-weather="warning"] .harbor-rain::before { animation-duration: 2.8s; }
 #harbor[data-weather="warning"] .harbor-rain::after { animation-duration: 4.1s; }
 #harbor[data-weather="warning"] .harbor-glow { opacity: .09; }

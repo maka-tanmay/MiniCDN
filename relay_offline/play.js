@@ -296,8 +296,8 @@ function renderBoard(planning, opening) {
     const stored = state.slots[relay];
     const clip = nameOf(planned ? state.plan.clip : stored);
     button.querySelector('.tower-copy').hidden = offline || stored !== 'replay';
-    const status = offline ? (live?.ready ? 'Offline' : 'Will go offline') :
-      planned && state.plan.cost ? 'Copy planned' : clip || 'No saved video';
+    const status = offline ? (live?.ready ? 'Offline' : 'Going down') :
+      planned && state.plan.cost ? 'Copy planned' : clip || 'Empty';
     const label = locations[relay];
     button.querySelector('span').textContent = label;
     button.querySelector('.slot').textContent = status;
@@ -306,8 +306,9 @@ function renderBoard(planning, opening) {
   const originOffline = state.fault.origin && Boolean(live?.ready);
   const library = byId('origin-node');
   library.dataset.offline = String(originOffline);
+  library.dataset.outage = String(state.fault.origin);
   library.hidden = opening;
-  write('origin', originOffline ? 'Offline' : state.fault.origin ? 'Will go offline' : 'Original video');
+  write('origin', originOffline ? 'Offline' : state.fault.origin ? 'Going down' : 'Original video');
   const action = byId('viewer-action');
   const introFinished = intro && state.phase === 'complete';
   const readyForReplay = state.phase === 'awaiting_replay';
@@ -447,11 +448,11 @@ function render(next) {
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
   poseJo(opening ? 'talking' : running ? 'waiting' : awaitingReplay ? 'celebrate' :
     complete ? (intro ? state.result.delivered : allPlayed(east) && (!finalWave || allPlayed(west))) ? 'celebrate' : 'worried' : 'listening');
-  write('dad-status', allPlayed(east) ? 'Watching Maya’s solo' :
+  write('dad-status', allPlayed(east) ? 'Watching' :
     east?.total ? 'Video unavailable' : finalWave && state.slots.C === 'replay' ? 'Copy ready at East Tower' : 'Waiting for the video');
   byId('east-pier').dataset.watching = String(allPlayed(east));
   byId('west-status').hidden = !finalWave;
-  write('west-status', allPlayed(west) ? 'Watching Maya’s solo' : west?.total ? 'Video unavailable' : 'Waiting for the video');
+  write('west-status', allPlayed(west) ? 'Watching' : west?.total ? 'Video unavailable' : 'Waiting for the video');
   byId('west-pier').dataset.watching = String(allPlayed(west) && finalWave);
   byId('opening-dialogue').hidden = !opening;
   byId('tower-pad').hidden = !opening;

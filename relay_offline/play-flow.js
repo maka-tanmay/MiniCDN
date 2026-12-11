@@ -82,9 +82,9 @@ function storm(state, selected, groups) {
   if (selected !== 'replay') {
     return {title: `Place the ${clips[selected].toLowerCase()}`, summary: 'Dad is waiting for Maya’s solo.', path};
   }
-  return {title: state.wave === 1 ? 'Get a copy to Dad before the storm' : 'Jo’s pier wants to watch, too',
+  return {title: state.wave === 1 ? 'Save a copy for Dad' : 'Jo’s pier wants a replay',
     summary: state.wave === 1 ?
-      'The crew put the full show in West Tower’s only slot. Save Maya’s solo on a tower Dad can still reach.' :
+      'The full show took West Tower’s only slot. Choose a tower Dad can still reach.' :
       'Dad has a copy at East Tower. Save another along Jo’s route before West Tower goes down.', path};
 }
 
