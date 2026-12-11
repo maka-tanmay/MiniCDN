@@ -15,7 +15,6 @@ let busy = false;
 let connected = false;
 let revision = 0;
 let pollTimer;
-let playbackTimer;
 let trace = {route: null, step: 0};
 let clipSignature = '';
 let resultSignature = '';
@@ -23,7 +22,7 @@ let flowSignature = '';
 let motionPaused = false;
 let signalFlight;
 let signalSignature = '';
-let watchSource;
+let followingLibrary = false;
 const jo = byId('viewer-node');
 const joFrames = [...jo.querySelectorAll('.jo-frame')];
 let joFrame = 0;
@@ -51,13 +50,18 @@ function showStateLesson(previous) {
   }
 }
 
+function showingTowerCheck() {
+  return state.phase === 'awaiting_replay' && state.live?.route?.cache === 'MISS' && !followingLibrary;
+}
+
 function renderGuide(groups = []) {
-  const guide = flow(state, trace.route, selected, groups, watchSource);
+  const guide = flow(state, trace.route, selected, groups, followingLibrary);
   const signature = JSON.stringify(guide);
   if (flowSignature === signature) return;
   flowSignature = signature;
   write('flow-title', guide.title);
   write('flow-summary', guide.summary);
+  byId('flow-summary').hidden = !guide.summary;
   byId('flow-path').hidden = !guide.path.length;
   byId('flow-path').replaceChildren(...guide.path.map(stop => {
     const item = document.createElement('li');
@@ -123,13 +127,12 @@ function drawRoute() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  const previousPlay = state?.phase === 'awaiting_replay';
   function segment(from, to, warning, forecast = false) {
     const [x, y] = from;
     const [endX, endY] = to;
     const midX = (x + endX) / 2;
     const bend = forecast && Math.abs(x - endX) < 70 ? -44 : 0;
-    ctx.setLineDash(forecast || previousPlay ? [5, 5] : warning ? [6, 6] : []);
+    ctx.setLineDash(forecast ? [5, 5] : warning ? [6, 6] : []);
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(midX + bend, Math.min(y, endY) - 22, endX, endY);
@@ -138,7 +141,7 @@ function drawRoute() {
       ctx.lineWidth = 6;
       ctx.stroke();
     }
-    ctx.strokeStyle = previousPlay ? '#a8bdb5' : warning ? '#ffbe76' : '#bcf2c4';
+    ctx.strokeStyle = warning ? '#ffbe76' : '#bcf2c4';
     ctx.lineWidth = forecast ? 3 : 2.5;
     ctx.stroke();
   }
@@ -162,7 +165,7 @@ function drawRoute() {
     if (!relay || relay.hidden) continue;
     const reached = event.status === 'HIT' || event.status === 'MISS';
     segment(point(requestSource(trace.route)), point(relay), !reached);
-    if (event.status === 'MISS' || event.status === 'origin unavailable') {
+    if (!showingTowerCheck() && (event.status === 'MISS' || event.status === 'origin unavailable')) {
       segment(point(relay), point(byId('origin-node')), !reached);
     }
   }
@@ -178,7 +181,8 @@ function eventText(event) {
 }
 
 function sendSignal(route, event) {
-  const signature = JSON.stringify([route?.viewer, route?.clip, event]);
+  const towerCheck = showingTowerCheck();
+  const signature = JSON.stringify([route?.viewer, route?.clip, event, towerCheck]);
   if (signalSignature === signature) return;
   signalSignature = signature;
   signalFlight?.cancel();
@@ -189,10 +193,13 @@ function sendSignal(route, event) {
   const viewer = point(requestSource(route));
   const tower = point(relay);
   const library = point(byId('origin-node'));
-  const legs = [[viewer, tower]];
-  if (event.status === 'MISS' || event.status === 'origin unavailable') legs.push([tower, library]);
-  if (event.status === 'MISS') legs.push([library, tower]);
-  if (route.served === event.node) legs.push([tower, viewer]);
+  const legs = towerCheck || state.phase !== 'awaiting_replay' ? [[viewer, tower]] : [];
+  if (!towerCheck) {
+    if (event.status === 'MISS' || event.status === 'origin unavailable') legs.push([tower, library]);
+    if (event.status === 'MISS') legs.push([library, tower]);
+    if (route.served === event.node) legs.push([tower, viewer]);
+  }
+  if (!legs.length) return;
   const frames = legs.flatMap(([from, to], index) => {
     const [x, y] = from;
     const [endX, endY] = to;
@@ -205,17 +212,17 @@ function sendSignal(route, event) {
       return {transform: `translate3d(${left}px, ${top}px, 0)`, opacity};
     }).slice(index ? 1 : 0);
   });
-  signal.dataset.delivered = String(Boolean(route.served));
+  signal.dataset.delivered = String(!towerCheck && Boolean(route.served));
   signal.hidden = false;
-  signalFlight = signal.animate(frames, {duration: state.wave === 0 ? 380 * legs.length : 220 * legs.length});
+  signalFlight = signal.animate(frames, {duration: (state.wave === 0 ? 680 : 300) * legs.length});
   signalFlight.onfinish = () => { signal.hidden = true; };
 }
 
 function showTrace(route, step) {
   trace = {route, step};
-  if (state.wave > 0) {
-    byId('origin-node').hidden = !route?.path.slice(0, step).some(event => event.status === 'origin unavailable');
-  }
+  const events = route?.path.slice(0, step);
+  byId('origin-node').hidden = showingTowerCheck() || !events?.some(event =>
+    event.status === 'origin unavailable' || (state.wave === 0 && event.status === 'MISS'));
   for (const button of relayButtons) delete button.dataset.route;
   if (!route) {
     drawRoute();
@@ -224,7 +231,7 @@ function showTrace(route, step) {
   }
   const event = route.path[step - 1];
   const current = relayButtons.find(button => button.dataset.relay === event?.node);
-  if (current) current.dataset.route = route.served === event.node ? 'delivered' : 'attempted';
+  if (current) current.dataset.route = !showingTowerCheck() && route.served === event.node ? 'delivered' : 'attempted';
   write('event-count', `Event ${step} of ${route.path.length}`);
   const summary = event ? eventText(event) : 'The viewer sends a request.';
   const end = step === route.path.length;
@@ -238,32 +245,10 @@ function showTrace(route, step) {
   sendSignal(route, event);
 }
 
-function stopPlayback() {
-  clearInterval(playbackTimer);
-  playbackTimer = undefined;
-  write('replay', 'Replay trace');
-}
-
 function seekTrace(step) {
   if (!trace.route) return;
-  stopPlayback();
   showTrace(trace.route, step);
   showLesson(traceNote(trace.route, step));
-}
-
-function playTrace() {
-  const route = trace.route;
-  if (!route) return;
-  showLesson(traceNote(route, trace.step, 'replay'));
-  if (playbackTimer) return stopPlayback();
-  signalSignature = '';
-  showTrace(route, 1);
-  if (route.path.length < 2) return;
-  write('replay', 'Pause replay');
-  playbackTimer = setInterval(() => {
-    if (trace.step >= route.path.length) return stopPlayback();
-    showTrace(route, trace.step + 1);
-  }, reducedMotion.matches ? 1100 : 850);
 }
 
 function renderChoices(planning) {
@@ -287,52 +272,45 @@ function renderChoices(planning) {
 function renderBoard(planning, opening) {
   const live = state.live;
   const intro = state.wave === 0;
-  const watching = state.phase === 'awaiting_replay';
-  const watchingReplay = intro && state.phase === 'running' && state.live?.completed === 1;
+  const towerCheck = showingTowerCheck();
   for (const button of relayButtons) {
     const relay = button.dataset.relay;
     const offline = state.fault.relay === relay;
     const planned = state.plan?.relay === relay && planning;
     const eligible = state.legal.includes(relay);
-    const canWatch = watching && relay === 'A';
     const canPlace = !intro && eligible && planning && Boolean(selected);
     button.hidden = opening || (intro && !eligible);
-    button.disabled = busy || !connected || (!canWatch && !canPlace);
+    button.disabled = busy || !connected || !canPlace;
     button.dataset.offline = String(offline);
     button.dataset.planned = String(planned);
-    button.dataset.watch = String(watchingReplay && relay === 'A' && watchSource === 'tower');
-    button.dataset.eligible = String(canWatch || canPlace);
-    if (canWatch) button.removeAttribute('aria-pressed');
-    else button.setAttribute('aria-pressed', String(planned));
-    const stored = state.slots[relay];
-    const clip = nameOf(planned ? state.plan.clip : stored);
+    button.dataset.eligible = String(canPlace);
+    button.setAttribute('aria-pressed', String(planned));
+    const stored = towerCheck ? null : state.slots[relay];
+    const clip = intro && stored === 'replay' ? 'Copy saved' : nameOf(planned ? state.plan.clip : stored);
     button.querySelector('.tower-copy').hidden = offline || stored !== 'replay';
     const status = offline ? (live?.ready ? 'Offline' : 'Going down') :
       planned && state.plan.cost ? 'Copy planned' : clip || 'Empty';
     const label = locations[relay];
     button.querySelector('span').textContent = label;
     button.querySelector('.slot').textContent = status;
-    button.setAttribute('aria-label', canWatch ? `Watch ${label} for Jo’s replay` : `${label}, ${status}`);
+    button.setAttribute('aria-label', `${label}, ${status}`);
   }
   const originOffline = state.fault.origin && Boolean(live?.ready);
   const library = byId('origin-node');
   library.dataset.offline = String(originOffline);
   library.dataset.outage = String(state.fault.origin);
-  library.dataset.watch = String(watchingReplay && watchSource === 'library');
-  if (intro) library.hidden = opening;
-  byId('origin-label').hidden = watching;
-  byId('origin').hidden = watching;
   write('origin', originOffline ? 'Offline' : state.fault.origin ? 'Going down' : 'Original video');
-  const libraryChoice = byId('guess-library');
-  libraryChoice.hidden = !watching;
-  libraryChoice.disabled = busy || !connected;
   const action = byId('viewer-action');
   const introFinished = intro && state.phase === 'complete';
-  const phone = byId(introFinished ? 'dad-phone' : 'jo-phone');
-  if (action.parentElement !== phone) phone.append(action);
-  action.hidden = opening || !intro || (!planning && !introFinished);
+  const canReplay = state.phase === 'awaiting_replay' && !towerCheck;
+  const docked = introFinished || canReplay;
+  const parent = byId(docked ? 'flow-actions' : 'jo-phone');
+  if (action.parentElement !== parent) parent.append(action);
+  action.classList.toggle('phone-action', !docked);
+  action.hidden = opening || !intro || (!planning && !docked);
   action.disabled = busy || !connected;
-  write('viewer-action', introFinished ? 'Help Dad watch' : 'Play with Jo');
+  write('viewer-action', introFinished ? 'Help Dad watch' : canReplay ? 'Play again' : 'Play with Jo');
+  byId('follow-library').hidden = !towerCheck;
 }
 
 function renderDemand() {
@@ -364,7 +342,6 @@ function renderResult(groups, east, west, finalWave) {
   const signature = JSON.stringify({wave: state.wave, result});
   if (resultSignature === signature) return;
   resultSignature = signature;
-  stopPlayback();
   write('result-title', `${result.delivered} of ${result.total} delivered`);
   if (east) {
     const ordered = [east, ...groups.filter(group => group !== east)];
@@ -452,7 +429,7 @@ function render(next) {
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
   const opening = intro && planning && !state.tower_built;
-  if (opening) watchSource = undefined;
+  if (opening) followingLibrary = false;
   const groups = complete ? outcomes(state.demand, state.result.routes) : [];
   const east = groups.find(group => group.id === 'east-replay');
   const west = groups.find(group => group.id === 'west-replay');
@@ -463,7 +440,7 @@ function render(next) {
   map.dataset.phase = state.phase;
   map.dataset.story = opening ? 'opening' : 'dispatch';
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
-  poseJo(opening ? 'talking' : running ? 'waiting' : awaitingReplay ? 'celebrate' :
+  poseJo(opening ? 'talking' : running || showingTowerCheck() ? 'waiting' : awaitingReplay ? 'celebrate' :
     complete ? (intro ? state.result.delivered : allPlayed(east) && (!finalWave || allPlayed(west))) ? 'celebrate' : 'worried' : 'listening');
   write('dad-status', allPlayed(east) ? 'Watching' :
     east?.total ? 'Video unavailable' : finalWave && state.slots.C === 'replay' ? 'Copy ready at East Tower' : 'Waiting for the video');
@@ -475,8 +452,8 @@ function render(next) {
   byId('tower-pad').hidden = !opening;
   byId('tower-art').hidden = !state.tower_built;
   byId('story-start').disabled = busy || !connected;
-  byId('spare-copy').hidden = intro || !planning || Boolean(state.plan) || selected !== 'replay';
-  write('wave-count', `Scene ${state.wave + 1} of ${state.wave_count}`);
+  write('wave-count', `${state.wave + 1} of ${state.wave_count}`);
+  byId('wave-count').setAttribute('aria-label', `Scene ${state.wave + 1} of ${state.wave_count}`);
   renderChoices(planning);
   renderBoard(planning, opening);
   renderDemand();
@@ -486,6 +463,7 @@ function render(next) {
   byId('result-actions').hidden = intro || !complete;
   byId('routes-panel').hidden = intro || !complete;
   byId('intro-trips').hidden = !intro || !complete;
+  write('technical-label', intro && complete ? 'Review both plays' : 'How it works');
   byId('demand').parentElement.hidden = intro || complete;
   byId('recover').hidden = !failed;
   byId('clip-choice').hidden = running;
@@ -506,9 +484,7 @@ function render(next) {
   if (complete) renderResult(groups, east, west, finalWave);
   else {
     resultSignature = '';
-    stopPlayback();
-    const replayIsLoading = intro && running && state.live?.completed === 1;
-    const route = !replayIsLoading && (running || awaitingReplay) ? state.live?.route : null;
+    const route = (running && !intro || awaitingReplay) ? state.live?.route : null;
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       const message = failed ? 'The video request stopped.' : intro
@@ -523,7 +499,7 @@ function render(next) {
   showStateLesson(previous);
   renderGuide(groups);
   if (awaitingReplay && priorPhase === 'running') byId('flow-title').focus();
-  if ((complete || failed) && priorPhase === 'running') byId(intro && complete ? 'viewer-action' : 'flow-title').focus();
+  if ((complete || failed) && priorPhase === 'running') byId('flow-title').focus();
 }
 
 async function request(payload) {
@@ -569,7 +545,7 @@ async function act(action, details = {}) {
     const next = await request({action, ...details});
     busy = false;
     if (action === 'retry' && next.wave > 0) selected = 'replay';
-    if (action === 'reset' || action === 'retry') watchSource = undefined;
+    if (action === 'reset' || action === 'retry') followingLibrary = false;
     render(next);
     if (['next', 'retry', 'reset'].includes(action)) {
       byId('technical-panel').open = false;
@@ -602,19 +578,15 @@ tray.addEventListener('click', event => {
   byId('technical-panel').open = false;
   byId('flow-title').focus();
 });
-function watchReplay(source) {
-  if (state?.phase !== 'awaiting_replay' || busy || !connected) return;
-  watchSource = source;
-  act('run');
-}
-
 for (const button of relayButtons) {
-  button.addEventListener('click', () => {
-    if (state.phase === 'awaiting_replay') watchReplay('tower');
-    else act('stage', {clip: selected, relay: button.dataset.relay});
-  });
+  button.addEventListener('click', () => act('stage', {clip: selected, relay: button.dataset.relay}));
 }
-byId('guess-library').addEventListener('click', () => watchReplay('library'));
+byId('follow-library').addEventListener('click', () => {
+  if (!showingTowerCheck()) return;
+  followingLibrary = true;
+  render(state);
+  byId('flow-title').focus();
+});
 byId('viewer-action').addEventListener('click', () => act(state.phase === 'complete' ? 'next' : 'run'));
 byId('story-start').addEventListener('click', () => act('build', {relay:'A'}));
 byId('first-trip').addEventListener('click', () => showIntroTrip(0, true));
@@ -630,13 +602,15 @@ for (const [id, action] of [['send', 'run'], ['undo', 'undo'], ['retry', 'retry'
   byId(id).addEventListener('click', () => act(action));
 }
 byId('routes').addEventListener('change', event => {
-  stopPlayback();
   showTrace(state.result.routes[Number(event.target.value)], 1);
   showLesson(traceNote(trace.route, 1, 'pick'));
 });
 byId('route-prev').addEventListener('click', () => seekTrace(trace.step - 1));
 byId('step').addEventListener('click', () => seekTrace(trace.step + 1));
-byId('replay').addEventListener('click', playTrace);
+byId('replay').addEventListener('click', () => {
+  signalSignature = '';
+  seekTrace(1);
+});
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && state?.phase === 'planning' && state.plan) act('undo');
 });

@@ -29,30 +29,6 @@
   </header>
   <main id="dispatch" tabindex="-1">
     <div class="board-layout" id="board" data-intro="true">
-      <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
-        <div class="flow-text">
-          <h2 id="story-title">Maya saved Dad a seat</h2>
-          <p>He’s tying up the last ferry at East Pier and missed her first solo. Help Jo get him the video.</p>
-        </div>
-      </section>
-      <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
-        <div class="flow-text" aria-live="polite">
-          <h2 id="flow-title" tabindex="-1"></h2>
-          <p id="flow-summary"></p>
-          <p id="spare-copy" class="spare-copy" hidden><img src="/maya-solo.webp" width="640" height="360" alt=""><span>One spare copy</span></p>
-        </div>
-        <div class="flow-actions">
-          <div class="flow-result-actions" id="result-actions" hidden>
-            <button type="button" id="next" class="primary" hidden>Help Jo’s pier watch</button>
-            <button type="button" class="primary" id="retry" hidden>Move the copy and retry</button>
-            <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Run the live storm test</a>
-          </div>
-          <div id="dispatch-actions" hidden>
-            <button type="button" class="primary" id="send" disabled>Start the storm</button>
-          </div>
-          <button type="button" class="primary" id="recover" hidden>Try this scene again</button>
-        </div>
-      </section>
       <p class="play-error" id="error" role="alert" hidden></p>
       <section class="network" aria-label="Harbor relay board">
         <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Harbor map with Jo at West Pier and Dad at East Pier">
@@ -84,19 +60,42 @@
           </div>
           <div class="origin-node" id="origin-node">
             <strong id="origin-label">Video library</strong><small id="origin">Original video</small>
-            <button type="button" class="watch-choice" id="guess-library" aria-label="Watch the video library for Jo’s replay" hidden disabled>Video library</button>
           </div>
           <div class="relay-slots">
-            <button type="button" class="relay a" id="guess-tower" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
+            <button type="button" class="relay a" data-relay="A" disabled><span>West Tower</span><strong class="slot">No copy yet</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
             <button type="button" class="relay b" data-relay="B" hidden disabled><span>Relay B</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
             <button type="button" class="relay c" data-relay="C" hidden disabled><span>Relay C</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
           </div>
         </div>
       </section>
+      <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
+        <div class="flow-text">
+          <h2 id="story-title">Maya saved Dad a seat</h2>
+          <p>Dad missed Maya’s solo. Build a tower near Jo to test the video for him.</p>
+        </div>
+      </section>
+      <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
+        <div class="flow-text" aria-live="polite">
+          <h2 id="flow-title" tabindex="-1"></h2>
+          <p id="flow-summary"></p>
+        </div>
+        <div class="flow-actions" id="flow-actions">
+          <button type="button" class="primary" id="follow-library" hidden>Follow the library trip</button>
+          <div class="flow-result-actions" id="result-actions" hidden>
+            <button type="button" id="next" class="primary" hidden>Help Jo’s pier watch</button>
+            <button type="button" class="primary" id="retry" hidden>Move the copy and retry</button>
+            <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Run the live storm test</a>
+          </div>
+          <div id="dispatch-actions" hidden>
+            <button type="button" class="primary" id="send" disabled>Start the storm</button>
+          </div>
+          <button type="button" class="primary" id="recover" hidden>Try this scene again</button>
+        </div>
+      </section>
     </div>
 
     <details class="technical-panel" id="technical-panel">
-      <summary>How it works</summary>
+      <summary id="technical-label">How it works</summary>
       <div class="technical-content">
         <aside class="learning-note" id="learning-note" aria-labelledby="learning-heading">
           <h2 id="learning-heading">Behind that move</h2>
@@ -148,7 +147,7 @@
           <div class="route-actions">
             <button type="button" id="route-prev">Previous event</button>
             <button type="button" id="step">Next event</button>
-            <button type="button" id="replay">Replay trace</button>
+            <button type="button" id="replay">Restart trace</button>
           </div>
         </section>
       </div>
