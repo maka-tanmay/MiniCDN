@@ -31,8 +31,8 @@
     <div class="board-layout" id="board" data-intro="true">
       <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
         <div class="flow-text">
-          <h2 id="story-title">Dad missed Maya’s solo</h2>
-          <p>Dad is waiting across the harbor. Build a tower near Jo so he can test the video.</p>
+          <h2 id="story-title">Maya’s first festival solo</h2>
+          <p>Dad missed the show because he’s working the late shift at East Pier. Help Jo get him the video.</p>
         </div>
       </section>
       <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
@@ -43,9 +43,9 @@
         </div>
         <div class="flow-actions">
           <div class="flow-result-actions" id="result-actions" hidden>
-            <button type="button" id="next" class="primary" hidden>Help West Pier</button>
+            <button type="button" id="next" class="primary" hidden>Help Jo’s pier watch</button>
             <button type="button" class="primary" id="retry" hidden>Move the copy and retry</button>
-            <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Watch the system recover</a>
+            <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Run the live storm test</a>
           </div>
           <div id="dispatch-actions" hidden>
             <button type="button" class="primary" id="send" disabled>Start the storm</button>
@@ -65,6 +65,7 @@
             </div>
             <div class="pier-marker" id="jo-phone">
               <strong>Jo</strong><span>West Pier · Festival</span>
+              <small id="west-status" hidden></small>
               <button type="button" class="primary phone-action" id="viewer-action" hidden disabled>Play with Jo</button>
             </div>
           </div>

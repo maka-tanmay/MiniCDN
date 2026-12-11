@@ -47,7 +47,8 @@ body[data-guided-recovery="true"] .tool-drawer > summary { display: list-item; m
 body[data-guided-recovery="true"] .tool-drawer .controls { margin-top: 4px; }
 body[data-guided-recovery="true"] main { width: min(840px, calc(100% - 48px)); }
 body[data-guided-recovery="true"] .heading { padding-bottom: 12px; }
-body[data-guided-recovery="true"] h1 { font-size: clamp(36px, 5vw, 52px); }
+body[data-guided-recovery="true"] h1 { font-size: clamp(30px, 4.5vw, 46px); max-width: 20ch; }
+body[data-guided-recovery="true"] .story-epilogue { color: var(--mint); font-size: 12px; font-weight: 650; }
 body[data-guided-recovery="true"] .shift-header {
   width: min(840px, calc(100% - 48px));
   min-height: 57px;

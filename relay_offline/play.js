@@ -1,5 +1,5 @@
 import {recordHarbor} from './shift.js';
-import {clips, locations, outcomes, viewerName} from './play-story.js';
+import {allPlayed, clips, locations, outcomes, viewerName} from './play-story.js';
 import {dashboardNote, deliveryNote, introTripNote, traceNote} from './play-lessons.js';
 import {flow} from './play-flow.js';
 
@@ -50,8 +50,8 @@ function showStateLesson(previous) {
   }
 }
 
-function renderGuide() {
-  const guide = flow(state, trace.route, selected);
+function renderGuide(groups = []) {
+  const guide = flow(state, trace.route, selected, groups);
   const signature = JSON.stringify(guide);
   if (flowSignature === signature) return;
   flowSignature = signature;
@@ -342,22 +342,19 @@ function renderDemand() {
   byId('demand').replaceChildren(...forecast);
 }
 
-function renderResult() {
+function renderResult(groups, east, west, finalWave) {
   const result = state.result;
   const signature = JSON.stringify({wave: state.wave, result});
   if (resultSignature === signature) return;
   resultSignature = signature;
   stopPlayback();
   write('result-title', `${result.delivered} of ${result.total} delivered`);
-  const groups = outcomes(state.demand, result.routes);
-  const east = groups.find(group => group.id === 'east-replay');
-  const pierReached = east?.total > 0 && east.delivered === east.total;
   if (east) {
     const ordered = [east, ...groups.filter(group => group !== east)];
     byId('audience-outcomes').replaceChildren(...ordered.map(group => {
       const row = document.createElement('li');
       row.dataset.group = group.id;
-      row.dataset.reached = String(group.total > 0 && group.delivered === group.total);
+      row.dataset.reached = String(allPlayed(group));
       const audience = document.createElement('span');
       audience.textContent = `${group.region} Pier · ${nameOf(group.clip)}`;
       const count = document.createElement('strong');
@@ -383,17 +380,18 @@ function renderResult() {
     const changed = delta > 0 ? `${delta} more delivered` : delta < 0 ? `${-delta} fewer delivered` : 'Same number delivered';
     write('comparison', `${changed} on the same wave. Previous ${previous.delivered}/${previous.total} · now ${result.delivered}/${result.total}.`);
   }
-  const finalWave = state.wave + 1 >= state.wave_count;
-  byId('next').hidden = finalWave || !pierReached;
-  byId('recovery-link').hidden = !finalWave || !pierReached;
-  byId('retry').hidden = pierReached;
-  byId('try-again').hidden = !pierReached;
+  const sceneWon = allPlayed(east) && (!finalWave || allPlayed(west));
+  byId('next').hidden = finalWave || !sceneWon;
+  byId('recovery-link').hidden = !finalWave || !sceneWon;
+  byId('retry').hidden = sceneWon;
+  byId('try-again').hidden = !sceneWon;
   byId('routes').replaceChildren(...result.routes.map((route, index) => {
     const outcome = route.served ? `served by ${route.served}` : 'unavailable';
     return new Option(`${index + 1}. ${viewerName(route.viewer)} · ${nameOf(route.clip)} · ${outcome}`, String(index));
   }));
   if (result.routes.length) {
-    const pierRequest = result.routes.findIndex(route => route.viewer === 'Luz');
+    const featuredPier = finalWave && allPlayed(east) ? west : east;
+    const pierRequest = result.routes.findIndex(route => route.viewer === featuredPier?.viewer && route.clip === featuredPier?.clip);
     const index = Math.max(0, pierRequest);
     const route = result.routes[index];
     byId('routes').selectedIndex = index;
@@ -437,7 +435,10 @@ function render(next) {
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
   const opening = intro && planning && !state.tower_built;
-  const east = complete ? outcomes(state.demand, state.result.routes).find(group => group.id === 'east-replay') : null;
+  const groups = complete ? outcomes(state.demand, state.result.routes) : [];
+  const east = groups.find(group => group.id === 'east-replay');
+  const west = groups.find(group => group.id === 'west-replay');
+  const finalWave = state.wave + 1 === state.wave_count;
   byId('board').dataset.intro = String(intro);
   byId('scene-guide').hidden = opening;
   byId('wave-count').hidden = opening;
@@ -445,10 +446,13 @@ function render(next) {
   map.dataset.story = opening ? 'opening' : 'dispatch';
   map.dataset.weather = intro ? 'drizzle' : running && state.live?.ready ? 'squall' : complete ? 'clearing' : 'warning';
   poseJo(opening ? 'talking' : running ? 'waiting' : awaitingReplay ? 'celebrate' :
-    complete ? (intro ? state.result.delivered : east?.total && east.delivered === east.total) ? 'celebrate' : 'worried' : 'listening');
-  write('dad-status', east?.total && east.delivered === east.total ? 'Watching Maya’s solo' :
-    east?.total && !east.delivered ? 'Video unavailable' : 'Waiting for the video');
-  byId('east-pier').dataset.watching = String(Boolean(east?.total && east.delivered === east.total));
+    complete ? (intro ? state.result.delivered : allPlayed(east) && (!finalWave || allPlayed(west))) ? 'celebrate' : 'worried' : 'listening');
+  write('dad-status', allPlayed(east) ? 'Watching Maya’s solo' :
+    east?.total ? 'Video unavailable' : finalWave && state.slots.C === 'replay' ? 'Copy ready at East Tower' : 'Waiting for the video');
+  byId('east-pier').dataset.watching = String(allPlayed(east));
+  byId('west-status').hidden = !finalWave;
+  write('west-status', allPlayed(west) ? 'Watching Maya’s solo' : west?.total ? 'Video unavailable' : 'Waiting for the video');
+  byId('west-pier').dataset.watching = String(allPlayed(west) && finalWave);
   byId('opening-dialogue').hidden = !opening;
   byId('tower-pad').hidden = !opening;
   byId('tower-art').hidden = !state.tower_built;
@@ -481,7 +485,7 @@ function render(next) {
     write('plan', `${verb} ${clip} at ${locations[plan.relay]}.${replace} ${cost}`);
   }
   byId('route-trace').hidden = opening;
-  if (complete) renderResult();
+  if (complete) renderResult(groups, east, west, finalWave);
   else {
     resultSignature = '';
     stopPlayback();
@@ -498,7 +502,7 @@ function render(next) {
   byId('reset').hidden = opening;
   showError(state.error || '');
   showStateLesson(previous);
-  renderGuide();
+  renderGuide(groups);
   if (awaitingReplay && priorPhase === 'running') byId('viewer-action').focus();
   if ((complete || failed) && priorPhase === 'running') byId(intro && complete ? 'viewer-action' : 'flow-title').focus();
 }

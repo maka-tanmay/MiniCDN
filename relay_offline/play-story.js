@@ -10,3 +10,7 @@ export function outcomes(demand, routes) {
     return {...group, delivered: observed.filter(route => route.served != null).length, total: observed.length};
   });
 }
+
+export function allPlayed(group) {
+  return Boolean(group?.total && group.delivered === group.total);
+}

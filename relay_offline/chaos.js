@@ -38,7 +38,7 @@ if (guidedRecovery) {
   }
   byId('world').insertBefore(byId('notice'), byId('launch-drill'));
   byId('protect').checked = true;
-  setText('page-title', 'Storm test');
+  setText('page-title', 'Test the harbor’s backup plan');
   setText('play-link', 'Back to harbor');
   setText('relay-label', 'Central Tower');
   setText('library-label', 'Video library');
@@ -51,14 +51,14 @@ function selectTool(scenario) {
   byId('world').dataset.selected = selected;
   byId('reserve-choice').hidden = selected !== 'overlap';
   setText('launch-drill', active ? phaseNames[observed.phase]
-    : guidedRecovery && selected === 'overlap' ? 'Start storm test' : `Run ${names[selected]}`);
+    : guidedRecovery && selected === 'overlap' ? 'Try the outage' : `Run ${names[selected]}`);
   const preview = !active && (observed?.phase !== 'complete' || observed.scenario !== selected);
   byId('world').toggleAttribute('data-preview', preview);
   setText('map-sample', preview ? 'Planned fault' : 'Latest sample');
   if (preview) {
     setText('scenario', guidedRecovery && selected === 'overlap' ? 'Library and tower' : names[selected]);
     setText('world-caption', guidedRecovery && selected === 'overlap'
-      ? 'Both servers will restart. Then we’ll check that deliveries settle.' : toolPrompts[selected]);
+      ? 'Will the saved videos keep playing while the library is down?' : toolPrompts[selected]);
     setText('relay-state', '—');
     setText('origin-state', '—');
     setText('backup-state', '—');
@@ -83,15 +83,15 @@ function renderRecoveryGuide(state) {
     const label = step.querySelector('.recovery-step-state');
     if (label.textContent !== status) label.textContent = status;
   }
-  let summary = `Backup copies are ${byId('protect').checked ? 'on' : 'off'}.`;
+  let summary = byId('protect').checked ? 'The other towers will start with backup copies.' : 'The other towers will start without backup copies.';
   if (active && !overlap) {
     summary = 'Another test is running. You can follow it in Details and other tests.';
   } else if (overlap) {
     const messages = {
-      starting: 'Starting the test network.',
-      baseline: 'Checking deliveries before the storm.',
-      fault: 'The library and Central Tower are down. The other towers are serving saved copies.',
-      recovery: 'Both servers are back. Checking that deliveries settle.',
+      starting: 'Preparing a fresh test with its own video copies.',
+      baseline: 'First, checking that the videos arrive with every tower online.',
+      fault: 'The library and Central Tower are down. Saved videos can come from the other towers. Videos they do not hold may fail to arrive.',
+      recovery: 'Both servers are back. Checking that videos arrive again and traffic settles.',
       error: 'The test stopped early. Recovery has not been verified. Try again when ready.',
     };
     summary = messages[state.phase] || summary;
@@ -100,9 +100,9 @@ function renderRecoveryGuide(state) {
       const warmTotal = fault.warm_delivered + fault.warm_errors;
       const coldTotal = fault.cold_delivered + fault.cold_errors;
       const recoveryTotal = recovery.delivered + recovery.errors;
-      const counts = `During the outage, ${fault.warm_delivered}/${warmTotal} requests for saved clips arrived and ${fault.cold_delivered}/${coldTotal} for new clips arrived. After restart, ${recovery.delivered}/${recoveryTotal} requests arrived.`;
+      const counts = `During the outage, saved videos arrived on ${fault.warm_delivered} of ${warmTotal} requests. New videos arrived on ${fault.cold_delivered} of ${coldTotal}. After restart, ${recovery.delivered} of ${recoveryTotal} requests succeeded.`;
       summary = stable === true
-        ? `Recovery verified. ${counts} Two final checks confirmed both servers online, no delivery failures and no new library fetches.`
+        ? `The harbor recovered. ${counts} Both final checks found the servers online, every video arriving and no extra trips to the library.`
         : `Recovery was not verified. ${counts} The final checks did not confirm stable traffic.`;
       byId('recovery-summary').dataset.verdict = stable === true ? 'pass' : 'fail';
     }
@@ -193,9 +193,9 @@ function render(state) {
   setText('world-caption', guidedRecovery && overlap ? {
     starting: 'Preparing the library and three towers.',
     baseline: 'The library and every tower are online.',
-    fault: 'The other towers can serve clips they already hold.',
-    recovery: 'Central Tower is taking requests again.',
-    complete: state.result?.stable === true ? 'The network recovered and traffic settled.' : 'The recovery checks did not pass.',
+    fault: 'A tower can send a saved video while the library is offline.',
+    recovery: 'Central Tower is sending videos again.',
+    complete: state.result?.stable === true ? 'Backup copies kept saved videos available. The final checks confirmed recovery.' : 'The recovery checks did not pass.',
     error: 'Check the message below before trying again.',
   }[phase] || captions[phase] : captions[phase]);
   for (const key of ['delivered', 'errors', 'failovers', 'origin']) {
