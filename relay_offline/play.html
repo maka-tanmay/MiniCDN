@@ -82,9 +82,12 @@
             </div>
             <img class="tower-art" src="/west-tower.webp" id="tower-art" width="240" height="360" alt="" hidden>
           </div>
-          <div class="origin-node" id="origin-node"><strong id="origin-label">Video library</strong><small id="origin">Original video</small></div>
+          <div class="origin-node" id="origin-node">
+            <strong id="origin-label">Video library</strong><small id="origin">Original video</small>
+            <button type="button" class="watch-choice" id="guess-library" aria-label="Watch the video library for Jo’s replay" hidden disabled>Video library</button>
+          </div>
           <div class="relay-slots">
-            <button type="button" class="relay a" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
+            <button type="button" class="relay a" id="guess-tower" data-relay="A" disabled><span>Relay A</span><strong class="slot">No copy yet</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
             <button type="button" class="relay b" data-relay="B" hidden disabled><span>Relay B</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
             <button type="button" class="relay c" data-relay="C" hidden disabled><span>Relay C</span><strong class="slot">Empty slot</strong><img class="tower-copy" src="/maya-solo.webp" width="640" height="360" alt="" hidden></button>
           </div>

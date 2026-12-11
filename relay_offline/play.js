@@ -23,6 +23,7 @@ let flowSignature = '';
 let motionPaused = false;
 let signalFlight;
 let signalSignature = '';
+let watchSource;
 const jo = byId('viewer-node');
 const joFrames = [...jo.querySelectorAll('.jo-frame')];
 let joFrame = 0;
@@ -51,7 +52,7 @@ function showStateLesson(previous) {
 }
 
 function renderGuide(groups = []) {
-  const guide = flow(state, trace.route, selected, groups);
+  const guide = flow(state, trace.route, selected, groups, watchSource);
   const signature = JSON.stringify(guide);
   if (flowSignature === signature) return;
   flowSignature = signature;
@@ -122,12 +123,13 @@ function drawRoute() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
+  const previousPlay = state?.phase === 'awaiting_replay';
   function segment(from, to, warning, forecast = false) {
     const [x, y] = from;
     const [endX, endY] = to;
     const midX = (x + endX) / 2;
     const bend = forecast && Math.abs(x - endX) < 70 ? -44 : 0;
-    ctx.setLineDash(forecast ? [5, 5] : warning ? [6, 6] : []);
+    ctx.setLineDash(forecast || previousPlay ? [5, 5] : warning ? [6, 6] : []);
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.quadraticCurveTo(midX + bend, Math.min(y, endY) - 22, endX, endY);
@@ -136,7 +138,7 @@ function drawRoute() {
       ctx.lineWidth = 6;
       ctx.stroke();
     }
-    ctx.strokeStyle = warning ? '#ffbe76' : '#bcf2c4';
+    ctx.strokeStyle = previousPlay ? '#a8bdb5' : warning ? '#ffbe76' : '#bcf2c4';
     ctx.lineWidth = forecast ? 3 : 2.5;
     ctx.stroke();
   }
@@ -211,6 +213,9 @@ function sendSignal(route, event) {
 
 function showTrace(route, step) {
   trace = {route, step};
+  if (state.wave > 0) {
+    byId('origin-node').hidden = !route?.path.slice(0, step).some(event => event.status === 'origin unavailable');
+  }
   for (const button of relayButtons) delete button.dataset.route;
   if (!route) {
     drawRoute();
@@ -282,17 +287,23 @@ function renderChoices(planning) {
 function renderBoard(planning, opening) {
   const live = state.live;
   const intro = state.wave === 0;
+  const watching = state.phase === 'awaiting_replay';
+  const watchingReplay = intro && state.phase === 'running' && state.live?.completed === 1;
   for (const button of relayButtons) {
     const relay = button.dataset.relay;
     const offline = state.fault.relay === relay;
     const planned = state.plan?.relay === relay && planning;
     const eligible = state.legal.includes(relay);
+    const canWatch = watching && relay === 'A';
+    const canPlace = !intro && eligible && planning && Boolean(selected);
     button.hidden = opening || (intro && !eligible);
-    button.disabled = intro || !eligible || busy || !connected || !planning || !selected;
+    button.disabled = busy || !connected || (!canWatch && !canPlace);
     button.dataset.offline = String(offline);
     button.dataset.planned = String(planned);
-    button.setAttribute('aria-pressed', String(planned));
-    button.dataset.eligible = String(!intro && eligible && planning && Boolean(selected));
+    button.dataset.watch = String(watchingReplay && relay === 'A' && watchSource === 'tower');
+    button.dataset.eligible = String(canWatch || canPlace);
+    if (canWatch) button.removeAttribute('aria-pressed');
+    else button.setAttribute('aria-pressed', String(planned));
     const stored = state.slots[relay];
     const clip = nameOf(planned ? state.plan.clip : stored);
     button.querySelector('.tower-copy').hidden = offline || stored !== 'replay';
@@ -301,22 +312,27 @@ function renderBoard(planning, opening) {
     const label = locations[relay];
     button.querySelector('span').textContent = label;
     button.querySelector('.slot').textContent = status;
-    button.setAttribute('aria-label', `${label}, ${status}`);
+    button.setAttribute('aria-label', canWatch ? `Watch ${label} for Jo’s replay` : `${label}, ${status}`);
   }
   const originOffline = state.fault.origin && Boolean(live?.ready);
   const library = byId('origin-node');
   library.dataset.offline = String(originOffline);
   library.dataset.outage = String(state.fault.origin);
-  library.hidden = opening;
+  library.dataset.watch = String(watchingReplay && watchSource === 'library');
+  if (intro) library.hidden = opening;
+  byId('origin-label').hidden = watching;
+  byId('origin').hidden = watching;
   write('origin', originOffline ? 'Offline' : state.fault.origin ? 'Going down' : 'Original video');
+  const libraryChoice = byId('guess-library');
+  libraryChoice.hidden = !watching;
+  libraryChoice.disabled = busy || !connected;
   const action = byId('viewer-action');
   const introFinished = intro && state.phase === 'complete';
-  const readyForReplay = state.phase === 'awaiting_replay';
   const phone = byId(introFinished ? 'dad-phone' : 'jo-phone');
   if (action.parentElement !== phone) phone.append(action);
-  action.hidden = opening || !intro || (!planning && !introFinished && !readyForReplay);
+  action.hidden = opening || !intro || (!planning && !introFinished);
   action.disabled = busy || !connected;
-  write('viewer-action', introFinished ? 'Help Dad watch' : readyForReplay ? 'Replay with Jo' : 'Play with Jo');
+  write('viewer-action', introFinished ? 'Help Dad watch' : 'Play with Jo');
 }
 
 function renderDemand() {
@@ -436,6 +452,7 @@ function render(next) {
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
   const opening = intro && planning && !state.tower_built;
+  if (opening) watchSource = undefined;
   const groups = complete ? outcomes(state.demand, state.result.routes) : [];
   const east = groups.find(group => group.id === 'east-replay');
   const west = groups.find(group => group.id === 'west-replay');
@@ -490,7 +507,8 @@ function render(next) {
   else {
     resultSignature = '';
     stopPlayback();
-    const route = running || awaitingReplay ? state.live?.route : null;
+    const replayIsLoading = intro && running && state.live?.completed === 1;
+    const route = !replayIsLoading && (running || awaitingReplay) ? state.live?.route : null;
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       const message = failed ? 'The video request stopped.' : intro
@@ -504,7 +522,7 @@ function render(next) {
   showError(state.error || '');
   showStateLesson(previous);
   renderGuide(groups);
-  if (awaitingReplay && priorPhase === 'running') byId('viewer-action').focus();
+  if (awaitingReplay && priorPhase === 'running') byId('flow-title').focus();
   if ((complete || failed) && priorPhase === 'running') byId(intro && complete ? 'viewer-action' : 'flow-title').focus();
 }
 
@@ -551,6 +569,7 @@ async function act(action, details = {}) {
     const next = await request({action, ...details});
     busy = false;
     if (action === 'retry' && next.wave > 0) selected = 'replay';
+    if (action === 'reset' || action === 'retry') watchSource = undefined;
     render(next);
     if (['next', 'retry', 'reset'].includes(action)) {
       byId('technical-panel').open = false;
@@ -583,8 +602,19 @@ tray.addEventListener('click', event => {
   byId('technical-panel').open = false;
   byId('flow-title').focus();
 });
-for (const button of relayButtons) button.addEventListener('click', () =>
-  act('stage', {clip: selected, relay: button.dataset.relay}));
+function watchReplay(source) {
+  if (state?.phase !== 'awaiting_replay' || busy || !connected) return;
+  watchSource = source;
+  act('run');
+}
+
+for (const button of relayButtons) {
+  button.addEventListener('click', () => {
+    if (state.phase === 'awaiting_replay') watchReplay('tower');
+    else act('stage', {clip: selected, relay: button.dataset.relay});
+  });
+}
+byId('guess-library').addEventListener('click', () => watchReplay('library'));
 byId('viewer-action').addEventListener('click', () => act(state.phase === 'complete' ? 'next' : 'run'));
 byId('story-start').addEventListener('click', () => act('build', {relay:'A'}));
 byId('first-trip').addEventListener('click', () => showIntroTrip(0, true));

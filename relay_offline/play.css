@@ -107,7 +107,7 @@ a { color: var(--mint); }
   border-radius: 8px;
   background: linear-gradient(180deg, #09172577 0%, var(--art-shadow) 45%, #071119b8 100%), url('/harbor.webp') center / cover;
 }
-.harbor[data-phase="planning"][data-weather="warning"] { --art-shadow: #07111957; }
+.harbor[data-story="dispatch"] { --art-shadow: #07111970; }
 .harbor :focus-visible { box-shadow: 0 0 0 7px #071119; }
 .route-canvas { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .origin-node {
@@ -124,6 +124,10 @@ a { color: var(--mint); }
 }
 .origin-node small { display: block; color: var(--muted); }
 .origin-node[data-outage="true"] small { color: var(--outage); }
+.origin-node:has(.watch-choice:not([hidden])) { padding: 0; max-width: none; background: transparent; }
+.watch-choice { border-color: var(--mint); background: #162f32; color: var(--mint); font-weight: 650; }
+#harbor[data-phase="awaiting_replay"] .pier.east small { display: none; }
+#harbor [data-watch="true"] { outline: 2px dashed var(--amber); outline-offset: 3px; }
 .relay-slots { position: absolute; inset: 0; pointer-events: none; }
 .relay {
   position: absolute;
@@ -379,6 +383,7 @@ select#routes { display: block; max-width: 100%; padding: 8px 10px; background: 
   .pier-marker span, .pier-marker small { font-size: 10px; }
   .harbor-water { bottom: 2px; left: 48%; padding-block: 1px; font-size: 13px; }
   .tower-art { width: 62px; }
+  .watch-choice { padding-inline: 8px; font-size: 12px; }
   .spare-copy img { width: 42px; }
   .phone-action { min-width: 98px; margin-bottom: 2px; font-size: 12px; }
   .pier-marker:has(.phone-action:not([hidden])) { padding: 2px 3px; }

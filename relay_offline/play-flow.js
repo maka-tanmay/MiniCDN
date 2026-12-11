@@ -11,7 +11,7 @@ function placementPreview(state) {
   return {title, summary};
 }
 
-function practice(state, route) {
+function practice(state, route, watched) {
   const firstPlayed = state.phase === 'awaiting_replay';
   const complete = state.phase === 'complete';
   const replay = state.phase === 'running' && state.live.completed > 0;
@@ -24,15 +24,17 @@ function practice(state, route) {
   ];
   if (route?.cache !== 'HIT') path.push(stop('Video library', libraryTrip ? 'Sent the original to West Tower' : 'Holds the original'));
   if (firstPlayed) {
-    return {title: saved ? 'West Tower kept a copy' : 'Jo’s video didn’t load', summary: saved ?
-      'The tower was empty, so it fetched Maya’s video from the library and saved it for next time.' :
-      'Jo’s phone will ask the same tower on the next try.', path};
+    return {title: 'Where will Jo’s replay come from?', summary: saved ?
+      'The first play left a copy at West Tower. Tap where you’ll watch for the replay.' :
+      'The first play stalled. Tap the place you want to watch as Jo tries again.', path};
   }
   if (complete) {
     if (libraryTrip) return {title: 'The first play went to the library',
       summary: 'West Tower had to fetch the video before it could send it. Compare the second play to see what the saved copy changed.', path};
-    if (route?.cache === 'HIT') return {title: 'The replay stayed on Jo’s side',
-      summary: 'Jo’s replay came straight from West Tower. Dad’s phone asks different towers across the harbor.', path};
+    if (route?.cache === 'HIT') return {title: 'West Tower sent its saved copy',
+      summary: watched === 'library' ?
+        'You watched the library. Jo got the video straight from West Tower.' :
+        'Jo got the replay from West Tower without another trip to the library.', path};
     return {title: 'Review Jo’s two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
   }
   if (state.phase === 'running') {
@@ -87,14 +89,14 @@ function storm(state, selected, groups) {
   }
   return {title: state.wave === 1 ? 'Save a copy for Dad' : 'Jo’s pier wants a replay',
     summary: state.wave === 1 ?
-      'The full show took West Tower’s only slot. Choose a tower Dad can still reach.' :
+      'West Tower holds the full show. Put Maya’s solo on Dad’s route before the library goes down.' :
       'Maya and the crew want to watch together. Dad has his copy, and West Tower is next to go down.', path};
 }
 
-export function flow(state, route, selected, groups) {
+export function flow(state, route, selected, groups, watched) {
   if (state.phase === 'error') {
     return {title: 'The network test stopped', summary: 'Try this scene again to start a fresh test.', path: []};
   }
-  if (state.wave === 0) return practice(state, route);
+  if (state.wave === 0) return practice(state, route, watched);
   return storm(state, selected, groups);
 }
