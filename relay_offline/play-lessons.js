@@ -21,7 +21,7 @@ export function placementNote(plan) {
 
 export function dashboardNote(action, state, selected) {
   if (action === 'build') {
-    return note('You placed West Tower. Jo’s phone will ask it for the video first. Its shelf is empty.',
+    return note('You placed West Tower. Your phone will ask it for the video first. Its shelf is empty.',
       'Edge server', 'A computer near viewers that can store and serve copies.',
       'Like opening a neighborhood pickup counter. It needs stock before it can fill orders locally.');
   }
@@ -75,26 +75,26 @@ export function deliveryNote(state) {
     'Like a road closure that makes one pickup counter unreachable.');
   }
   if (!result && state.phase === 'running' && state.live.completed === 1) {
-    return note('Jo asked the same tower for the same video again. This time the tower can check the shelf it just filled.',
+    return note('You asked the same tower for the same video again. This time the tower can check the shelf it just filled.',
       'Cache lookup', 'Checking for a saved copy before asking the library.',
       'Like looking at the pickup counter before sending someone to the main shop.');
   }
   const route = result?.routes.at(-1) ?? state.live?.route;
   if (route) return introTripNote(route, (result?.routes.length ?? state.live.completed) - 1);
-  return note('Jo’s phone asks West Tower for Maya’s video. This is the first play.',
+  return note('Your phone asks West Tower for Maya’s video. This is the first play.',
     'Video request', 'A message asking a service to send a video.',
     'Like placing an order at a pickup counter.');
 }
 
 export function introTripNote(route, index) {
   if (route.cache === 'MISS') {
-    return note('West Tower was empty. It asked the library for the video, saved a copy, then sent the video to Jo.',
+    return note('West Tower was empty. It asked the library for the video, saved a copy, then sent the video to you.',
       'Cache miss', 'The nearby tower did not have the requested video yet.',
       'Like a pickup counter getting an item from the main shop the first time someone orders it.');
   }
   if (route.cache === 'HIT') {
-    return note(index === 1 ? 'The same tower still had the saved copy. It played for Jo with no second trip to the library.' :
-      'West Tower had a saved copy and sent it to Jo.',
+    return note(index === 1 ? 'The same tower still had the saved copy. You watched it with no second trip to the library.' :
+      'West Tower had a saved copy and sent it to you.',
     'Cache hit', 'The nearby tower can answer from a saved copy.',
     'Like picking up an order already waiting at the counter.');
   }

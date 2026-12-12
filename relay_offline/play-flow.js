@@ -18,30 +18,32 @@ function practice(state, route, followingLibrary) {
   const saved = state.slots.A === 'replay';
   const libraryTrip = route?.cache === 'MISS';
   const path = [
-    stop('Jo’s phone', route?.served ? 'Video reached Jo' : 'Testing for Dad'),
+    stop('Your phone', route?.served ? 'Video received' : 'Checking the recording'),
     stop('West Tower', saved ? libraryTrip ? 'Fetched and saved the video' : 'Maya’s video is saved here' :
       state.tower_built ? 'No video saved yet' : 'Empty building site'),
   ];
   if (route?.cache !== 'HIT') path.push(stop('Video library', libraryTrip ? 'Sent the original to West Tower' : 'Holds the original'));
   if (firstPlayed) {
     if (libraryTrip && !followingLibrary) {
-      return {title: 'West Tower was empty', summary: 'Jo asked the tower first. It needed to fetch the video.',
-        path: [stop('Jo’s phone', 'Asked West Tower'), stop('West Tower', 'No video saved yet')]};
+      return {title: 'West Tower was empty', summary: 'Your phone asked for the video. The tower had to get it from the library.',
+        path: [stop('Your phone', 'Asked West Tower'), stop('West Tower', 'No video saved yet')]};
     }
-    return saved ? {title: 'West Tower saved a copy', summary: 'The tower got Maya’s video from the library and kept a copy for next time.', path} :
-      {title: 'Jo’s video stalled', summary: 'Try playing it again.', path};
+    return saved ? {title: 'That’s Maya’s song!', summary: 'West Tower sent you the video and kept a copy. Try playing it again.', path} :
+      {title: 'Your video stalled', summary: 'Try playing it again.', path};
   }
   if (complete) {
     if (libraryTrip) return {title: 'The first play went to the library',
       summary: 'West Tower had to fetch the video before it could send it. Compare the second play to see what the saved copy changed.', path};
-    if (route?.cache === 'HIT') return {title: 'West Tower sent its saved copy',
-      summary: 'Jo got the video without another trip to the library.', path};
-    return {title: 'Review Jo’s two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
+    if (route?.cache === 'HIT') return {title: 'Your replay came from West Tower',
+      summary: 'The saved copy worked without the library. Dad’s phone can’t reach West Tower from East Pier.', path};
+    return {title: 'Review your two plays', summary: 'Check the recorded routes before moving on to the storm.', path};
   }
   if (state.phase === 'running') {
-    return {title: replay ? 'Jo is playing it again…' : 'Jo is pressing play…', summary: '', path};
+    return {title: replay ? 'Playing again…' : 'Looking for the recording…', summary: '', path};
   }
-  return {title: 'Test the video with Jo', summary: 'His phone will ask West Tower first.', path};
+  if (!state.tower_built) return {title: 'Check the recording for Dad',
+    summary: 'The festival library has the recordings. Your phone needs a nearby tower to play one.', path};
+  return {title: 'West Tower is ready', summary: 'Play the recording on your phone to check it’s Maya’s song.', path};
 }
 
 function storm(state, selected, groups) {
@@ -71,10 +73,10 @@ function storm(state, selected, groups) {
       const westSource = state.result.routes.find(route => route.viewer === west.viewer && route.clip === west.clip && route.served);
       return {title: 'Both piers got Maya’s solo', summary:
         'Dad texts Maya, “Save me a seat for the next one.”',
-        path: [...path, stop('Jo at West Pier', `Watched from ${locations[westSource.served]}`)]};
+        path: [...path, stop('You at West Pier', `Watched from ${locations[westSource.served]}`)]};
     }
-    return {title: 'Dad can watch. Jo’s pier is waiting.', summary:
-      'West Tower went down, and the next tower on Jo’s route had no copy. Move your spare and retry.', path};
+    return {title: 'Dad can watch. Your pier is waiting.', summary:
+      'West Tower went down, and the next tower on your route had no copy. Move your spare and retry.', path};
   }
   if (state.phase === 'running') {
     return {title: state.wave === 1 ? 'Dad is pressing play' : 'Both piers are pressing play', summary:
@@ -84,10 +86,10 @@ function storm(state, selected, groups) {
   if (selected !== 'replay') {
     return {title: `Place the ${clips[selected].toLowerCase()}`, summary: 'Dad is waiting for Maya’s solo.', path};
   }
-  return {title: state.wave === 1 ? 'Save a copy for Dad' : 'Jo’s pier wants a replay',
+  return {title: state.wave === 1 ? 'Save a copy for Dad' : 'Your pier wants a replay',
     summary: state.wave === 1 ?
-      'Put your one copy of Maya’s solo on Dad’s dotted route.' :
-      'West Tower is going down. Put your spare copy on Jo’s route.', path};
+      'A storm will cut off the library. Save Maya’s song at a tower on Dad’s dotted route.' :
+      'West Tower is going down. Put your spare copy on your route.', path};
 }
 
 export function flow(state, route, selected, groups, followingLibrary) {

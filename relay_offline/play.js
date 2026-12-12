@@ -23,6 +23,7 @@ let motionPaused = false;
 let signalFlight;
 let signalSignature = '';
 let followingLibrary = false;
+let findingVideo = false;
 const jo = byId('viewer-node');
 const joFrames = [...jo.querySelectorAll('.jo-frame')];
 let joFrame = 0;
@@ -221,8 +222,9 @@ function sendSignal(route, event) {
 function showTrace(route, step) {
   trace = {route, step};
   const events = route?.path.slice(0, step);
-  byId('origin-node').hidden = showingTowerCheck() || !events?.some(event =>
-    event.status === 'origin unavailable' || (state.wave === 0 && event.status === 'MISS'));
+  const locatingVideo = state.wave === 0 && state.phase === 'planning';
+  byId('origin-node').hidden = !locatingVideo && (showingTowerCheck() || !events?.some(event =>
+    event.status === 'origin unavailable' || (state.wave === 0 && event.status === 'MISS')));
   for (const button of relayButtons) delete button.dataset.route;
   if (!route) {
     drawRoute();
@@ -309,7 +311,7 @@ function renderBoard(planning, opening) {
   action.classList.toggle('phone-action', !docked);
   action.hidden = opening || !intro || (!planning && !docked);
   action.disabled = busy || !connected;
-  write('viewer-action', introFinished ? 'Help Dad watch' : canReplay ? 'Play again' : 'Play with Jo');
+  write('viewer-action', introFinished ? 'See Dad’s route' : canReplay ? 'Play again' : 'Play on my phone');
   byId('follow-library').hidden = !towerCheck;
 }
 
@@ -429,13 +431,19 @@ function render(next) {
   const failed = state.phase === 'error';
   const intro = state.wave === 0;
   const opening = intro && planning && !state.tower_built;
+  if (!opening) findingVideo = false;
+  const readingMessage = opening && !findingVideo;
   if (opening) followingLibrary = false;
   const groups = complete ? outcomes(state.demand, state.result.routes) : [];
   const east = groups.find(group => group.id === 'east-replay');
   const west = groups.find(group => group.id === 'west-replay');
   const finalWave = state.wave + 1 === state.wave_count;
   byId('board').dataset.intro = String(intro);
-  byId('scene-guide').hidden = opening;
+  byId('family-message').hidden = !readingMessage;
+  byId('find-video').disabled = busy || !connected;
+  byId('harbor-board').hidden = readingMessage;
+  byId('scene-guide').hidden = readingMessage;
+  byId('technical-panel').hidden = readingMessage;
   byId('wave-count').hidden = opening;
   map.dataset.phase = state.phase;
   map.dataset.story = opening ? 'opening' : 'dispatch';
@@ -448,7 +456,6 @@ function render(next) {
   byId('west-status').hidden = !finalWave;
   write('west-status', allPlayed(west) ? 'Watching' : west?.total ? 'Video unavailable' : 'Waiting for the video');
   byId('west-pier').dataset.watching = String(allPlayed(west) && finalWave);
-  byId('opening-dialogue').hidden = !opening;
   byId('tower-pad').hidden = !opening;
   byId('tower-art').hidden = !state.tower_built;
   byId('story-start').disabled = busy || !connected;
@@ -488,13 +495,13 @@ function render(next) {
     showTrace(route, route?.path.length ?? 0);
     if (!route) {
       const message = failed ? 'The video request stopped.' : intro
-        ? planning ? 'West Tower is empty. Press Play to see where Maya’s video comes from.' : 'Jo is waiting for Maya’s video…'
+        ? planning ? 'West Tower is empty. Press Play to see where Maya’s video comes from.' : 'Waiting for Maya’s video…'
         : planning ? 'The crowd’s paths will appear here.' : 'Waiting for the first viewer to press play…';
       write('route-trace', message);
     }
   }
   for (const id of ['retry', 'try-again', 'next', 'recover', 'reset']) byId(id).disabled = busy || running || !connected;
-  byId('reset').hidden = opening;
+  byId('reset').hidden = readingMessage;
   showError(state.error || '');
   showStateLesson(previous);
   renderGuide(groups);
@@ -546,11 +553,12 @@ async function act(action, details = {}) {
     busy = false;
     if (action === 'retry' && next.wave > 0) selected = 'replay';
     if (action === 'reset' || action === 'retry') followingLibrary = false;
+    if (action === 'reset') findingVideo = false;
     render(next);
     if (['next', 'retry', 'reset'].includes(action)) {
       byId('technical-panel').open = false;
       byId('play-menu').open = false;
-      const target = next.wave > 0 ? byId('flow-title') : byId(next.tower_built ? 'viewer-action' : 'story-start');
+      const target = next.wave > 0 ? byId('flow-title') : byId(next.tower_built ? 'viewer-action' : 'find-video');
       target.focus();
     }
     if (action === 'stage') {
@@ -588,6 +596,11 @@ byId('follow-library').addEventListener('click', () => {
   byId('flow-title').focus();
 });
 byId('viewer-action').addEventListener('click', () => act(state.phase === 'complete' ? 'next' : 'run'));
+byId('find-video').addEventListener('click', () => {
+  findingVideo = true;
+  render(state);
+  byId('story-start').focus();
+});
 byId('story-start').addEventListener('click', () => act('build', {relay:'A'}));
 byId('first-trip').addEventListener('click', () => showIntroTrip(0, true));
 byId('second-trip').addEventListener('click', () => showIntroTrip(1, true));

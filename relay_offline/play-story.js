@@ -1,6 +1,6 @@
 export const clips = {'replay': 'Maya’s solo', 'camera': 'Full-stage video'};
 
-export const viewerName = viewer => viewer === 'Luz' ? 'Dad' : viewer;
+export const viewerName = viewer => viewer === 'Luz' ? 'Dad' : viewer === 'Jo' ? 'You (Jo)' : viewer;
 
 export const locations = {A: 'West Tower', B: 'Central Tower', C: 'East Tower'};
 

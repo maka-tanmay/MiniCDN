@@ -30,8 +30,20 @@
   <main id="dispatch" tabindex="-1">
     <div class="board-layout" id="board" data-intro="true">
       <p class="play-error" id="error" role="alert" hidden></p>
-      <section class="network" aria-label="Harbor relay board">
-        <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="Harbor map with Jo at West Pier and Dad at East Pier">
+      <section id="family-message" aria-labelledby="message-title">
+        <div class="festival-stage">
+          <img src="/maya-solo.webp" width="640" height="360" alt="Maya singing on the lantern-lit festival stage by the harbor">
+        </div>
+        <div class="flow-guide">
+          <div class="flow-text">
+            <h2 id="message-title">You’re Jo, Maya’s brother</h2>
+            <p>Dad texts from his shift at East Pier. “I missed Maya’s first solo. Can you send me the video?”</p>
+          </div>
+          <button type="button" class="primary" id="find-video" disabled>Find Maya’s video</button>
+        </div>
+      </section>
+      <section id="harbor-board" class="network" aria-label="Harbor relay board" hidden>
+        <div class="harbor" id="harbor" data-story="opening" data-weather="drizzle" role="group" aria-label="You’re Jo at West Pier. Dad is at East Pier across the harbor.">
           <div class="harbor-weather" aria-hidden="true"><div class="harbor-rain"></div><div class="harbor-glow"></div></div>
           <canvas id="harbor-routes" class="route-canvas" aria-hidden="true"></canvas>
           <span id="signal" class="signal" aria-hidden="true" hidden></span>
@@ -40,9 +52,9 @@
               <div class="jo-sprite"><i class="jo-frame is-current" data-pose="talking"></i><i class="jo-frame"></i></div>
             </div>
             <div class="pier-marker" id="jo-phone">
-              <strong>Jo</strong><span>West Pier</span>
+              <strong>You (Jo)</strong><span>West Pier</span>
               <small id="west-status" hidden></small>
-              <button type="button" class="primary phone-action" id="viewer-action" hidden disabled>Play with Jo</button>
+              <button type="button" class="primary phone-action" id="viewer-action" hidden disabled>Play on my phone</button>
             </div>
           </div>
           <div class="pier east" id="east-pier">
@@ -54,7 +66,7 @@
           <p id="harbor-water" class="harbor-water">Harbor</p>
           <div class="tower-site" id="tower-site">
             <div class="tower-pad" id="tower-pad">
-              <button type="button" class="primary" id="story-start" disabled>Build a tower here</button>
+              <button type="button" class="primary" id="story-start" aria-describedby="flow-summary" disabled>Build West Tower</button>
             </div>
             <img class="tower-art" src="/west-tower.webp" id="tower-art" width="240" height="360" alt="" hidden>
           </div>
@@ -68,12 +80,6 @@
           </div>
         </div>
       </section>
-      <section id="opening-dialogue" class="flow-guide" aria-labelledby="story-title">
-        <div class="flow-text">
-          <h2 id="story-title">Maya saved Dad a seat</h2>
-          <p>Dad missed Maya’s solo. Build a tower near Jo to test the video for him.</p>
-        </div>
-      </section>
       <section class="flow-guide" id="scene-guide" aria-labelledby="flow-title" hidden>
         <div class="flow-text" aria-live="polite">
           <h2 id="flow-title" tabindex="-1"></h2>
@@ -82,7 +88,7 @@
         <div class="flow-actions" id="flow-actions">
           <button type="button" class="primary" id="follow-library" hidden>Follow the library trip</button>
           <div class="flow-result-actions" id="result-actions" hidden>
-            <button type="button" id="next" class="primary" hidden>Help Jo’s pier watch</button>
+            <button type="button" id="next" class="primary" hidden>Help your pier watch</button>
             <button type="button" class="primary" id="retry" hidden>Move the copy and retry</button>
             <a id="recovery-link" class="flow-link primary" href="/chaos#recovery-demo" hidden>Run the live storm test</a>
           </div>
@@ -94,7 +100,7 @@
       </section>
     </div>
 
-    <details class="technical-panel" id="technical-panel">
+    <details class="technical-panel" id="technical-panel" hidden>
       <summary id="technical-label">How it works</summary>
       <div class="technical-content">
         <aside class="learning-note" id="learning-note" aria-labelledby="learning-heading">
