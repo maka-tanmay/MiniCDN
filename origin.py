@@ -4,7 +4,9 @@ import argparse
 import json
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from local_http import LocalHTTPServer
 
 PORT = 8000
 DELAY = 0.2  # fake network distance to the origin, in seconds
@@ -43,4 +45,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(f"origin on port {args.port}")
     # one thread per request, so concurrent misses each wait 200 ms instead of queueing
-    ThreadingHTTPServer(("localhost", args.port), OriginHandler).serve_forever()
+    LocalHTTPServer(("localhost", args.port), OriginHandler).serve_forever()

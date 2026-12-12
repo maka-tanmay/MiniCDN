@@ -1,5 +1,7 @@
 """Run real-process checks with MINICDN_INTEGRATION=1 python3 -B -m unittest -v test_chaos."""
 
+import concurrent.futures
+import io
 import json
 import os
 import queue
@@ -7,6 +9,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -14,9 +17,9 @@ import urllib.error
 import urllib.request
 from email.message import Message
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from chaos import ChaosLab
+from chaos import COUNTERS, ChaosLab, run_demo, stable_recovery
 from relay_offline import GameHandler
 
 
@@ -24,6 +27,34 @@ ROOT = Path(__file__).resolve().parent
 
 
 class ChaosBoundaryTests(unittest.TestCase):
+    def test_demo_records_each_configuration_and_propagates_failed_recovery(self):
+        def finish(lab, scenario, protect):
+            row = dict.fromkeys(COUNTERS, 0)
+            lab.state.update(phase="complete", result=dict(
+                baseline=row, fault=row, recovery=row, stable=scenario != "partition"))
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "runs.json"
+            with (patch.object(ChaosLab, "run", finish), patch("sys.stdout", new_callable=io.StringIO),
+                  patch.object(sys, "argv", ["chaos.py", "--save", str(path)])):
+                self.assertEqual(run_demo(), 1)
+            runs = json.loads(path.read_text())
+            self.assertEqual([(r["scenario"], r["protect"]) for r in runs], [
+                ("crash", False), ("flaky", False), ("partition", False),
+                ("overlap", False), ("overlap", True)])
+
+    def test_only_two_clean_final_samples_count_as_recovered(self):
+        healthy = dict(phase="recovery", origin_online=True, relay_b=8, delivered=12, errors=0,
+                       failovers=0, origin=0, blocked=0, dropped=0, delayed=0)
+        self.assertFalse(stable_recovery([healthy]))
+        for field, value in dict(phase="fault", origin_online=False, relay_b=0, delivered=11,
+                                 errors=1, failovers=1, origin=1, blocked=1, dropped=1, delayed=1).items():
+            with self.subTest(field=field):
+                bad = {**healthy, field: value}
+                self.assertFalse(stable_recovery([healthy, bad]))
+                self.assertFalse(stable_recovery([healthy, bad, healthy]))
+                self.assertTrue(stable_recovery([bad, healthy, healthy]))
+
     def test_invalid_scenarios_do_not_start_a_worker(self):
         lab = ChaosLab()
         before = lab.snapshot()
@@ -112,6 +143,18 @@ class ChaosIntegrationTests(unittest.TestCase):
         with urllib.request.urlopen(request, timeout=3) as response:
             return json.load(response)
 
+    def test_game_serves_simultaneous_asset_requests_before_faults(self):
+        barrier = threading.Barrier(20, timeout=10)
+
+        def fetch(_):
+            barrier.wait()
+            with urllib.request.urlopen(self.url + "/play.css", timeout=5) as response:
+                return response.read()
+
+        expected = (ROOT / "relay_offline" / "play.css").read_bytes()
+        with concurrent.futures.ThreadPoolExecutor(20) as pool:
+            self.assertEqual(list(pool.map(fetch, range(20))), [expected] * 20)
+
     def test_real_faults_and_recovery(self):
         before = self.request()
         self.assertIn(before["phase"], {"idle", "complete"})
@@ -190,6 +233,7 @@ class ChaosIntegrationTests(unittest.TestCase):
                 self.assertGreaterEqual(value, 0)
                 self.assertEqual(value, sum(sample[name] for sample in phase_samples))
         fault = result["fault"]
+        self.assertEqual(fault["hits"], fault["delivered"])
         self.assertEqual(fault["warm_delivered"] + fault["warm_errors"], 32)
         self.assertEqual(fault["cold_delivered"] + fault["cold_errors"], 16)
         self.assertEqual(fault["relay_b"], 0)
@@ -199,7 +243,8 @@ class ChaosIntegrationTests(unittest.TestCase):
         self.assertEqual(result["recovery"]["errors"], 0)
         self.assertTrue(result["stable"], result)
         recovery = [sample for sample in samples if sample["phase"] == "recovery"]
-        self.assertTrue(all(sample["origin"] == 0 and sample["errors"] == 0
+        self.assertTrue(all(sample["failovers"] == 0 and sample["delivered"] == 12
+                            and sample["origin"] == 0 and sample["errors"] == 0
                             and sample["relay_b"] > 0 for sample in recovery[-2:]))
 
     def assert_scenario_evidence(self, scenario, state):
@@ -218,6 +263,7 @@ class ChaosIntegrationTests(unittest.TestCase):
         self.assertTrue(all(sample["origin"] >= 0 and sample["p95_ms"] >= 0 for sample in samples))
         self.assertTrue(all(sample["elapsed_s"] > 0 for sample in samples))
         self.assertTrue(all(sample["failovers"] == 0 for sample in recovery[-2:]))
+        self.assertTrue(all(sample["hits"] == sample["delivered"] == 12 for sample in recovery[-2:]))
         self.assertTrue(all(sample["origin"] == 0 and sample["relay_b"] > 0 for sample in recovery[-2:]))
         for phase in ("baseline", "fault", "recovery"):
             for name, value in state["result"][phase].items():

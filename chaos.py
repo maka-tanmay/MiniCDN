@@ -1,5 +1,6 @@
 """Bounded local network experiments against independent MiniCDN processes."""
 
+import argparse
 import concurrent.futures
 import copy
 import json
@@ -12,15 +13,27 @@ import threading
 import time
 import urllib.request
 from contextlib import ExitStack
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import client
+from local_http import LocalHTTPServer
 
 ROOT = Path(__file__).resolve().parent
 SCENARIOS = {"crash", "flaky", "partition", "overlap"}
-COUNTERS = ("delivered", "errors", "failovers", "origin", "relay_b", "delayed", "dropped", "blocked",
+REQUESTS_PER_SAMPLE = 12
+COUNTERS = ("delivered", "errors", "failovers", "origin", "relay_b", "hits", "delayed", "dropped", "blocked",
             "warm_delivered", "warm_errors", "cold_delivered", "cold_errors")
+
+
+def stable_recovery(samples):
+    """Require two consecutive, fully delivered samples on normal routes."""
+    return len(samples) >= 2 and all(
+        row["phase"] == "recovery" and row["origin_online"] and row["relay_b"] > 0
+        and row["delivered"] == REQUESTS_PER_SAMPLE
+        and not any(row[k] for k in ("errors", "failovers", "origin", "blocked", "delayed", "dropped"))
+        for row in samples[-2:]
+    )
 
 
 def read(url):
@@ -106,7 +119,7 @@ class Link:
             def log_message(self, *_):
                 pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = LocalHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_port}"
         worker = threading.Thread(target=self.server.serve_forever, daemon=True)
         worker.start()
@@ -225,10 +238,7 @@ class ChaosLab:
                     samples = self.state["samples"]
                     result = {phase: {name: sum(row[name] for row in samples if row["phase"] == phase)
                                       for name in COUNTERS} for phase in ("baseline", "fault", "recovery")}
-                    steady = [row for row in samples if row["phase"] == "recovery"][-2:]
-                    result["stable"] = len(steady) == 2 and all(
-                        row["origin_online"] and row["errors"] == 0 and row["origin"] == 0
-                        and row["relay_b"] > 0 for row in steady)
+                    result["stable"] = stable_recovery(samples)
                     self.state["result"] = result
             self.phase("complete")
         except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
@@ -244,13 +254,13 @@ class ChaosLab:
             origin_online = origin_process.poll() is None
             previous = json.loads(read(origin + "/stats"))["requests"] if origin_online else 0
             before = {**ingress.snapshot(), "blocked": upstream.snapshot()["blocked"]}
-            with concurrent.futures.ThreadPoolExecutor(max_workers=12) as workers:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=REQUESTS_PER_SAMPLE) as workers:
                 futures = []
                 requested_keys = []
-                for index in range(12):
-                    if self.stop.wait(max(0, started + index / 12 - time.monotonic())):
+                for index in range(REQUESTS_PER_SAMPLE):
+                    if self.stop.wait(max(0, started + index / REQUESTS_PER_SAMPLE - time.monotonic())):
                         return
-                    key = keys[(second * 12 + index) % len(keys)]
+                    key = keys[(second * REQUESTS_PER_SAMPLE + index) % len(keys)]
                     requested_keys.append(key)
                     futures.append(workers.submit(client.fetch, key, edges, verify=True))
                 results = [future.result() for future in futures]
@@ -259,6 +269,7 @@ class ChaosLab:
             delivered = [result for result in results if result is not None]
             times = sorted(result.milliseconds for result in delivered)
             sample = {"phase": phase, "second": 0, "delivered": len(delivered),
+                      "hits": sum(result.cache == "HIT" for result in delivered),
                       "errors": len(results) - len(delivered),
                       "failovers": sum(result.edge != result.home for result in delivered),
                       "origin": json.loads(read(origin + "/stats"))["requests"] - previous if origin_online else 0,
@@ -275,3 +286,54 @@ class ChaosLab:
             with self.lock:
                 sample["second"] = len(self.state["samples"]) + 1
                 self.state["samples"].append(sample)
+
+
+def run_demo():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--save", type=Path, help="write all five runs to a new JSON file")
+    output = parser.parse_args().save
+    if output and (output.exists() or not output.parent.is_dir()):
+        parser.error("Choose a new file in an existing directory.")
+    runs = []
+    for scenario, protect in (("crash", False), ("flaky", False), ("partition", False),
+                              ("overlap", False), ("overlap", True)):
+        label = scenario if scenario != "overlap" else ("overlap + reserves" if protect else "overlap")
+        print(f"\n{label}\nPhase      Served    Failed    Rerouted    Relay B    Origin    Hits", flush=True)
+        lab = ChaosLab()
+        lab.start(scenario, protect)
+        try:
+            lab.worker.join()
+        except KeyboardInterrupt:
+            lab.stop.set()
+            lab.worker.join()
+            raise
+        state = lab.snapshot()
+        if state["phase"] != "complete":
+            raise SystemExit(state["error"] or "Run interrupted")
+        runs.append(state)
+        for phase in ("baseline", "fault", "recovery"):
+            row = state["result"][phase]
+            online = all(s["origin_online"] for s in state["samples"] if s["phase"] == phase)
+            origin = row["origin"] if online else "offline"
+            print(f"{phase:10} {row['delivered']:6} {row['errors']:9} {row['failovers']:11} "
+                  f"{row['relay_b']:10} {origin:>9} {row['hits']:7}")
+        fault = state["result"]["fault"]
+        if scenario == "flaky":
+            print(f"Delayed {fault['delayed']}   Dropped {fault['dropped']}")
+        if scenario == "partition":
+            print(f"Blocked origin requests from B {fault['blocked']}")
+        if scenario == "overlap":
+            warm = fault["warm_delivered"] + fault["warm_errors"]
+            cold = fault["cold_delivered"] + fault["cold_errors"]
+            print(f"Extra origin fetches {state['reserve_origin']}   "
+                  f"Saved {fault['warm_delivered']}/{warm}   Uncached {fault['cold_delivered']}/{cold}")
+        print("Stable in both final samples" if state["result"]["stable"] else "Recovery check failed", flush=True)
+    if output:
+        with output.open("x", encoding="utf-8") as file:
+            json.dump(runs, file, indent=2)
+            file.write("\n")
+    return 0 if all(run["result"]["stable"] for run in runs) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(run_demo())

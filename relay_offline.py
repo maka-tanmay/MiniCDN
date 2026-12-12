@@ -14,12 +14,13 @@ import threading
 import time
 import urllib.request
 from contextlib import ExitStack
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import client
 from chaos import ChaosLab
 from harbor import HarborBoard
+from local_http import LocalHTTPServer
 
 ROOT = Path(__file__).resolve().parent
 ORIGIN = "http://localhost:8000"
@@ -481,7 +482,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), GameHandler) as server:
+    with LocalHTTPServer(("127.0.0.1", args.port), GameHandler) as server:
         server.game_host = f"127.0.0.1:{server.server_port}"
         server.mission = Mission()
         server.chaos = ChaosLab()

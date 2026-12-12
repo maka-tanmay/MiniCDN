@@ -7,8 +7,10 @@ import threading
 import urllib.request
 from collections import OrderedDict
 from http.client import HTTPException
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from time import monotonic
+
+from local_http import LocalHTTPServer
 
 ORIGIN = "http://localhost:8000"
 CAPACITY = 50  # max objects this edge keeps
@@ -95,4 +97,4 @@ if __name__ == "__main__":
     EdgeHandler.ttl = args.ttl
     print(f"edge on port {args.port}")
     # Threaded so hits keep being served while a miss waits on the origin.
-    ThreadingHTTPServer(("localhost", args.port), EdgeHandler).serve_forever()
+    LocalHTTPServer(("localhost", args.port), EdgeHandler).serve_forever()

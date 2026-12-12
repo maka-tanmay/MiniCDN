@@ -10,11 +10,21 @@ python3 -B relay_offline.py
 
 [Play Harbor Dispatch](http://127.0.0.1:8765/play) · [Campaign](http://127.0.0.1:8765/) · [Chaos lab](http://127.0.0.1:8765/chaos) · [Dispatch log](http://127.0.0.1:8765/dispatch) · [Campaign screenshots](https://github.com/maka-tanmay/MiniCDN/pull/1)
 
+## [Live outage and recovery](http://127.0.0.1:8765/chaos#recovery-demo)
+
+```sh
+python3 -B chaos.py
+```
+
+[Five recorded runs](experiments/chaos/runs.json) · [Faults and recovery](experiments/chaos/recovery.png) · [`python3 -B chaos.py --save runs.json`](chaos.py)
+
+![Origin and Relay B offline, with and without backup copies](experiments/chaos/reserves.png)
+
 ## Tests
 
 ```sh
 python3 -B -m unittest -v
-MINICDN_INTEGRATION=1 python3 -B -m unittest -v test_chaos
+MINICDN_INTEGRATION=1 python3 -B -m unittest -v
 ```
 
 ## Origin load benchmark
